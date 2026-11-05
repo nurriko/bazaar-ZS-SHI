@@ -19,7 +19,7 @@
     <!-- FIREBASE SDK (MODULAR) -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-        import { initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot, query, orderBy, limit, writeBatch, increment, runTransaction, where, getDocs } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+        import { initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot, query, orderBy, limit, writeBatch, increment, runTransaction, where, getDocs, getDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyCv-wlyi4DXxhA-z5mI52-8DeLxpwLaNj8",
@@ -40,7 +40,7 @@
             db = getFirestore(app);
         }
 
-        window.db = db; window.doc = doc; window.setDoc = setDoc; window.addDoc = addDoc; window.updateDoc = updateDoc; window.deleteDoc = deleteDoc; window.collection = collection; window.query = query; window.orderBy = orderBy; window.limit = limit; window.onSnapshot = onSnapshot; window.writeBatch = writeBatch; window.increment = increment; window.runTransaction = runTransaction; window.where = where; window.getDocs = getDocs;
+        window.db = db; window.doc = doc; window.setDoc = setDoc; window.addDoc = addDoc; window.updateDoc = updateDoc; window.deleteDoc = deleteDoc; window.collection = collection; window.query = query; window.orderBy = orderBy; window.limit = limit; window.onSnapshot = onSnapshot; window.writeBatch = writeBatch; window.increment = increment; window.runTransaction = runTransaction; window.where = where; window.getDocs = getDocs; window.getDoc = getDoc;
         window.dispatchEvent(new Event('firebase-ready'));
     </script>
 
@@ -195,72 +195,6 @@
         <p class="info-text">Menghubungkan ke Cloud Database Collections...</p>
     </div>
 
-    <!-- MODAL UPLOAD PACKING & KARDUS (GUDANG) -->
-    <div id="packUploadModal" class="modal-overlay">
-        <div class="modal-box" style="text-align:left; max-width:860px; max-height:90vh; overflow-y:auto;">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-                <h3 style="margin:0; color:var(--primary);">⬆️ Upload Packing & Keterangan Kardus (CSV)</h3>
-                <button class="btn-secondary" onclick="tutupUploadPacking()" style="padding:4px 8px; font-size:0.75rem; width:auto;">X</button>
-            </div>
-            <p class="info-text" style="margin-bottom:10px;">Isi packing banyak barang sekaligus. Download template (sudah berisi daftar barang), isi kolom di sebelah kanan, lalu upload. Baris yang kolom isiannya kosong semua akan diabaikan.</p>
-            <div style="background:#f8fafc; border:1px solid var(--border); border-radius:8px; padding:10px 12px; margin-bottom:12px; font-size:0.78rem; color:#475569; line-height:1.55;">
-                <b>Cara mengisi (cukup 3 kolom di kanan):</b><br>
-                • <b>Kardus</b>: nama kardus tempat barang disimpan, mis. <code>K3</code>.<br>
-                • <b>Display</b>: jumlah yang jadi display, tulis <code>2 display</code> atau cukup <code>2</code>. Kosong = tidak ada display.<br>
-                • <b>Qty_Kardus</b>: jumlah di dalam kardus. Kosong = otomatis sisa dari qty diminta setelah display.<br>
-                • Barang kosong/tidak ada: isi <code>0</code> di Qty_Kardus (Display dikosongkan).<br>
-                • Nama kardus display otomatis berawalan "Display" agar terbaca oleh fitur Sales.<br>
-                • Kolom <b>Keterangan_Sales</b> &amp; <b>Req_Display</b> hanya informasi permintaan dari Sales (tidak perlu diisi / diubah, diabaikan saat upload).<br>
-                • Opsional: tambah kolom <b>Status</b> (Sesuai/Refill/Kosong), <b>Refill_Hari</b>, dan <b>Catatan</b> bila diperlukan.
-            </div>
-            <div class="grid-2" style="gap:12px;">
-                <div class="form-group"><label>Bazaar</label><select id="upBazaar" onchange="bacaFilePacking()"></select></div>
-                <div class="form-group"><label>Isi template dengan</label>
-                    <select id="upTplScope"><option value="belum">Barang yang belum dikemas</option><option value="semua">Semua barang (termasuk yang sudah dikemas)</option></select></div>
-            </div>
-            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
-                <button class="btn-primary" style="width:auto; padding:8px 14px; font-size:0.8rem;" onclick="downloadTemplatePacking()">⬇️ Download Template</button>
-            </div>
-            <div class="form-group"><label>Pilih file CSV</label><input type="file" id="filePack" accept=".csv,text/csv" onchange="bacaFilePacking()"></div>
-            <div id="packPreview" class="hidden"></div>
-            <div class="modal-actions" style="margin-top:15px;">
-                <button class="btn-secondary" onclick="tutupUploadPacking()">Batal</button>
-                <button id="btnSimpanPack" class="btn-success" onclick="simpanUploadPacking()" disabled>Simpan Packing</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- MODAL KARDUS -> DISPLAY (SALES) -->
-    <div id="kardusModal" class="modal-overlay">
-        <div class="modal-box" style="text-align:left; max-width:760px; max-height:90vh; overflow-y:auto;">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-                <h3 style="margin:0; color:var(--primary);">📦 Keluarkan Kardus ke Display</h3>
-                <button class="btn-secondary" onclick="tutupKardusDisplay()" style="padding:4px 8px; font-size:0.75rem; width:auto;">X</button>
-            </div>
-            <p class="info-text" style="margin-bottom:12px;">Tandai barang dari kardus cadangan yang dikeluarkan menjadi display. Penjualan akan mengurangi stok display lebih dulu.</p>
-            <div class="form-group">
-                <label>1. Pilih kardus</label>
-                <select id="kdSelect" onchange="kdGantiKardus()"></select>
-            </div>
-            <div class="form-group">
-                <label>2. Cara mengeluarkan</label>
-                <label style="font-weight:500; display:flex; gap:8px; align-items:center; margin-bottom:6px;"><input type="radio" name="kdMode" value="utuh" checked onchange="kdGantiMode()"> Satu kardus utuh (semua isinya jadi display)</label>
-                <label style="font-weight:500; display:flex; gap:8px; align-items:center;"><input type="radio" name="kdMode" value="sebagian" onchange="kdGantiMode()"> Pilih barang tertentu saja</label>
-            </div>
-            <div id="kdSearchWrap" class="form-group hidden"><input type="text" id="kdSearch" placeholder="Cari nama baju / kode..." oninput="kdRenderRows()"></div>
-            <div class="table-responsive" style="max-height:300px; overflow:auto;">
-                <table><thead><tr><th style="width:36px;"></th><th>Baju</th><th style="text-align:center;">Di Kardus</th><th style="text-align:center; width:90px;">Qty Keluar</th></tr></thead><tbody id="kdBody"></tbody></table>
-            </div>
-            <div id="kdRingkas" style="margin-top:10px; font-weight:700; font-size:0.85rem; color:var(--primary);"></div>
-            <div style="margin-top:12px;"><button class="btn-secondary" style="width:auto; padding:6px 12px; font-size:0.75rem;" onclick="kdToggleRiwayat()">📜 Riwayat Pengeluaran</button></div>
-            <div id="kdRiwayat" class="hidden" style="margin-top:10px;"></div>
-            <div class="modal-actions" style="margin-top:15px;">
-                <button class="btn-secondary" onclick="tutupKardusDisplay()">Batal</button>
-                <button id="btnSimpanKardus" class="btn-success" onclick="simpanKardusDisplay()" disabled>Keluarkan ke Display</button>
-            </div>
-        </div>
-    </div>
-
     <!-- MODAL UPLOAD PENJUALAN (SALES) -->
     <div id="jualUploadModal" class="modal-overlay">
         <div class="modal-box" style="text-align:left; max-width:780px; max-height:90vh; overflow-y:auto;">
@@ -281,50 +215,6 @@
             <div class="modal-actions" style="margin-top:15px;">
                 <button class="btn-secondary" onclick="tutupUploadPenjualan()">Batal</button>
                 <button id="btnSimpanJual" class="btn-success" onclick="simpanUploadPenjualan()" disabled>Simpan Penjualan</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- MODAL EDIT MASTER (SUPERADMIN: SATUAN & MASSAL) -->
-    <div id="masterEditModal" class="modal-overlay">
-        <div class="modal-box" style="text-align:left; max-width:520px; max-height:90vh; overflow-y:auto;">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-                <h3 id="meTitle" style="margin:0; color:var(--primary);">✏️ Edit Master</h3>
-                <button class="btn-secondary" onclick="tutupEditMaster()" style="padding:4px 8px; font-size:0.75rem; width:auto;">X</button>
-            </div>
-            <p id="meInfo" class="info-text" style="margin-bottom:12px;"></p>
-            <div class="form-group"><label>Brand</label><input type="text" id="meBrand"></div>
-            <div class="form-group"><label>Baju / Produk</label><input type="text" id="meProduct"></div>
-            <div class="form-group"><label>Variant</label><input type="text" id="meVariant"></div>
-            <div class="form-group"><label>Collection</label><input type="text" id="meCollection"></div>
-            <label style="font-weight:500; display:flex; gap:8px; align-items:flex-start; margin-bottom:6px;"><input type="checkbox" id="meAlsoBazaar" checked style="width:auto; margin-top:3px;"> <span>Ikut perbarui juga barang yang sudah ada di bazaar (stok berjalan &amp; riwayat opname) dengan kode yang sama</span></label>
-            <p class="info-text" style="margin:0;">Kode (Code) tidak bisa diubah karena menjadi kunci data.</p>
-            <div class="modal-actions" style="margin-top:15px;">
-                <button class="btn-secondary" onclick="tutupEditMaster()">Batal</button>
-                <button class="btn-success" onclick="simpanEditMaster()">Simpan Perubahan</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- MODAL EDIT BARANG PERMINTAAN (SUPERADMIN) -->
-    <div id="itemEditModal" class="modal-overlay">
-        <div class="modal-box" style="text-align:left; max-width:520px; max-height:90vh; overflow-y:auto;">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-                <h3 id="ieTitle" style="margin:0; color:var(--primary);">✏️ Edit Barang Permintaan</h3>
-                <button class="btn-secondary" onclick="tutupEditItem()" style="padding:4px 8px; font-size:0.75rem; width:auto;">X</button>
-            </div>
-            <p id="ieInfo" class="info-text" style="margin-bottom:12px;"></p>
-            <div class="form-group"><label>Brand</label><input type="text" id="ieBrand"></div>
-            <div class="form-group"><label>Baju / Produk</label><input type="text" id="ieProduct"></div>
-            <div class="form-group"><label>Variant</label><input type="text" id="ieVariant"></div>
-            <div class="form-group"><label>Collection</label><input type="text" id="ieCollection"></div>
-            <div class="form-group"><label>Keterangan Sales</label><input type="text" id="ieKet" placeholder="Contoh: 2 display"></div>
-            <div id="ieKetClearWrap" class="hidden"><label style="font-weight:500; display:flex; gap:8px; align-items:center; margin-bottom:8px;"><input type="checkbox" id="ieKetClear" style="width:auto;"> Kosongkan Keterangan Sales</label></div>
-            <label style="font-weight:500; display:flex; gap:8px; align-items:flex-start; margin-bottom:6px;"><input type="checkbox" id="ieAlsoMaster" style="width:auto; margin-top:3px;"> <span>Ikut perbarui juga Master Inventory (kode yang sama) untuk Brand / Baju / Variant / Collection</span></label>
-            <p class="info-text" style="margin:0;">Kode, qty, dan status tidak diubah di sini. Kolom yang dikosongkan tidak diubah.</p>
-            <div class="modal-actions" style="margin-top:15px;">
-                <button class="btn-secondary" onclick="tutupEditItem()">Batal</button>
-                <button class="btn-success" onclick="simpanEditItem()">Simpan Perubahan</button>
             </div>
         </div>
     </div>
@@ -551,7 +441,7 @@
                 <!-- TAB MASTER DATA (SUPERADMIN) -->
                 <div class="card tab-content" id="tab-master">
                     <h3>👑 Master Data Inventory</h3>
-                    <div id="masterInventoryStatus" style="margin-bottom: 15px; font-weight: 600; padding: 10px; background: #e0f2fe; color: #0369a1; border-radius: 6px; display: inline-block;"></div>
+                    <div id="masterInventoryStatus" style="margin-bottom: 15px; font-weight: 600; padding: 10px; background: #e0f2fe; color: #0369a1; border-radius: 6px; display: inline-block;"></div> <button class="btn-info" style="width:auto; padding:8px 12px; font-size:0.8rem; margin-left:6px;" onclick="refreshMasterNow()">🔄 Muat Ulang Stok</button>
                     <button id="btnExportMaster" class="btn-success" style="width:auto; padding:8px 14px; font-size:0.8rem; margin: 0 0 15px 10px; vertical-align:top;" onclick="exportMasterInventory()">⬇️ Download Master Inventory (Excel)</button>
                     
                     <div class="grid-2" style="margin-bottom: 20px;">
@@ -592,16 +482,9 @@
                         </div>
                     </div>
 
-                    <div class="filter-container" style="margin-top: 20px;">
-                        <span style="font-weight: 600; font-size: 0.85rem;">🔍 Cari:</span>
-                        <input type="text" id="masFilter" class="filter-select" style="max-width:320px;" placeholder="Brand / baju / variant / code / collection..." oninput="masterFilterChange()">
-                        <button class="btn-warning" style="width:auto; padding:9px 14px;" onclick="editMasterTerpilih()">✏️ Edit Massal (Terpilih)</button>
-                        <span id="masSelInfo" style="font-size:0.8rem; font-weight:600; color:var(--primary);"></span>
-                    </div>
-                    <p class="info-text" style="margin:0 0 8px 0;">Centang baris (atau centang kotak paling atas untuk memilih semua hasil pencarian), lalu klik <b>Edit Massal</b>. Untuk satu baris, klik tombol <b>Edit</b> di sebelah kanan.</p>
-                    <div class="table-responsive" style="max-height: 400px; overflow-y: auto;">
+                    <div class="table-responsive" style="margin-top: 20px; max-height: 400px; overflow-y: auto;">
                         <table>
-                            <thead><tr><th style="width:34px;"><input type="checkbox" id="masCheckAll" onchange="masSelectAll(this.checked)" title="Pilih semua hasil pencarian"></th><th>Brand</th><th>Baju</th><th>Variant</th><th>Code</th><th>Collection</th><th>BTK</th><th>GU</th><th>GREC</th><th>GTOK</th><th>GWEB</th><th style="background-color: var(--success); color: white;">TOTAL</th><th>Aksi</th></tr></thead>
+                            <thead><tr><th>Brand</th><th>Baju</th><th>Variant</th><th>Code</th><th>Collection</th><th>BTK</th><th>GU</th><th>GREC</th><th>GTOK</th><th>GWEB</th><th style="background-color: var(--success); color: white;">TOTAL</th></tr></thead>
                             <tbody id="tableBodyMasterPreview"></tbody>
                         </table>
                     </div>
@@ -619,9 +502,9 @@
                 <div class="card tab-content" id="tab-log">
                     <div class="flex-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
                         <h3 style="margin: 0;">📜 Log Aktivitas Sistem</h3>
-                        <button class="btn-danger" style="width:auto; padding:8px 14px; font-size:0.8rem;" onclick="hapusLog()">🗑️ Hapus Log</button>
+                        <span style="display:flex; gap:8px;"><button class="btn-info" style="width:auto; padding:8px 14px; font-size:0.8rem;" onclick="startLogs(true)">🔄 Muat Ulang</button><button class="btn-danger" style="width:auto; padding:8px 14px; font-size:0.8rem;" onclick="hapusLog()">🗑️ Hapus Log</button></span>
                     </div>
-                    <p class="info-text" style="margin: 0 0 10px 0;">Menampilkan maksimal 100 log terbaru. Log hanya dimuat saat tab ini dibuka.</p>
+                    <p class="info-text" style="margin: 0 0 10px 0;">Menampilkan 50 log terbaru. Log dimuat saat tab dibuka; klik Muat Ulang untuk memperbarui.</p>
                     <div class="table-responsive" style="max-height: 500px; overflow-y: auto;">
                         <table>
                             <thead><tr><th>Waktu</th><th>User</th><th>Role</th><th>Aksi</th><th>Detail</th></tr></thead>
@@ -635,6 +518,7 @@
                     <div class="grid-2">
                         <div style="background: #f8fafc; padding: 15px; border-radius: 10px; border: 1px solid var(--border);">
                             <h4 style="margin-bottom: 10px;">Pilih Manual</h4>
+                            <div style="text-align:right; margin-bottom:6px;"><button class="btn-info" style="width:auto; padding:5px 10px; font-size:0.75rem;" onclick="refreshMasterNow()">🔄 Muat Ulang Stok</button></div>
                             <div class="form-group"><label>1. Nama Baju / Produk</label><select id="productSelect" onchange="renderVariants()"><option value="">-- Pilih Produk --</option></select></div>
                             <div class="form-group hidden" id="variantContainer">
                                 <label>2. Variant</label>
@@ -693,7 +577,6 @@
                         <h3 style="margin: 0;">📦 Tugas Persiapan Packing (Gudang)</h3>
                         <div style="display:flex; gap:8px; flex-wrap:wrap;">
                             <button class="btn-info" style="width:auto; padding:6px 12px; font-size:0.75rem;" onclick="openScanner('kemas')">📷 Scan Kemas Cepat</button>
-                            <button id="btnUploadPacking" class="btn-success hidden" style="width:auto; padding:6px 12px; font-size:0.75rem;" onclick="bukaUploadPacking()">⬆️ Upload Packing & Kardus</button>
                             <button id="btnExportPermintaanKemas" class="btn-primary hidden" style="width:auto; padding:6px 12px; font-size:0.75rem;" onclick="exportExcel('permintaan')">⬇️ Lap. Permintaan</button>
                             <button id="btnExportPenjualanKemas" class="btn-success hidden" style="width:auto; padding:6px 12px; font-size:0.75rem;" onclick="exportExcel('penjualan')">⬇️ Lap. Penjualan</button>
                         </div>
@@ -709,8 +592,6 @@
                             <option value="belum">⏳ Belum Diproses</option>
                             <option value="sudah">✅ Sudah Diproses</option>
                         </select>
-                        <button class="btn-success" style="width:auto; padding:9px 14px;" onclick="exportFiltered('packing')">⬇️ Download Excel (Sesuai Filter)</button>
-                        <button id="btnEditMassalPack" class="btn-warning hidden" style="width:auto; padding:9px 14px;" onclick="editItemFilter('packing')">✏️ Edit Massal (Sesuai Filter)</button>
                     </div>
 
                     <div class="table-responsive" style="border-radius: 8px; box-shadow: 0 0 0 1px var(--border);">
@@ -724,7 +605,6 @@
                         <h3 id="judulTabelUtama" style="margin: 0;">📊 Stok Berjalan</h3>
                         <div style="display:flex; gap:8px; flex-wrap:wrap;">
                             <button id="btnScanDinamis" class="btn-primary" style="width:auto; padding:6px 12px; font-size:0.75rem;" onclick="openScanner(currentUser.departemen === 'Sales' ? 'jual' : 'opname')">📷 Scan Aksi Cepat</button>
-                            <button id="btnKardusDisplay" class="btn-info hidden" style="width:auto; padding:6px 12px; font-size:0.75rem;" onclick="bukaKardusDisplay()">📦 Keluarkan ke Display</button>
                             <button id="btnUploadJual" class="btn-success hidden" style="width:auto; padding:6px 12px; font-size:0.75rem;" onclick="bukaUploadPenjualan()">⬆️ Upload Penjualan</button>
                             <button id="btnExportPermintaan" class="btn-primary hidden" style="width:auto; padding:6px 12px; font-size:0.75rem;" onclick="exportExcel('permintaan')">⬇️ Lap. Permintaan</button>
                             <button id="btnExportPenjualan" class="btn-success hidden" style="width:auto; padding:6px 12px; font-size:0.75rem;" onclick="exportExcel('penjualan')">⬇️ Lap. Penjualan</button>
@@ -745,8 +625,6 @@
                             <option value="tidak_dikemas">❌ Tidak Dikemas</option>
                             <option value="diterima">👍 Diterima Sales</option>
                         </select>
-                        <button class="btn-success" style="width:auto; padding:9px 14px;" onclick="exportFiltered('stok')">⬇️ Download Excel (Sesuai Filter)</button>
-                        <button id="btnEditMassalStok" class="btn-warning hidden" style="width:auto; padding:9px 14px;" onclick="editItemFilter('stok')">✏️ Edit Massal (Sesuai Filter)</button>
                     </div>
                     
                     <div class="table-responsive">
@@ -848,6 +726,9 @@
             add(colRef, data) { return this._push(b => b.set(window.doc(colRef), data)); },
             // checks: [{ref, need, label}] -> stok master dicek ulang di server (transaksi) sebelum menulis
             async flush(checks) {
+                try { return await this._flush(checks); } finally { scheduleMasterSync(); }
+            },
+            async _flush(checks) {
                 const ops = this.q.splice(0);
                 const totalW = ops.reduce((a, o) => a + o.w, 0);
                 if (checks && checks.length && navigator.onLine && window.runTransaction && totalW <= 450) {
@@ -940,7 +821,7 @@
         //  - activity_logs : hanya saat Superadmin membuka tab Log
         // ------------------------------------------------------------------
         let dataGate = new Set(), listenersOn = false, itemsKey = null, gateTimer = null;
-        const unsubs = { master: null, bazaars: null, items: null, logs: null };
+        const unsubs = { me: null, bazaars: null, items: null };
         const snapToArray = (snapshot) => { const arr = new Array(snapshot.size); let n = 0; snapshot.forEach(d => { arr[n++] = { _docId: d.id, ...d.data() }; }); return arr; };
 
         function armGateTimeout() {
@@ -951,6 +832,81 @@
             if (dataGate.delete(col) && dataGate.size === 0) { hideGlobalLoader(); if (isAppReady && currentUser) refreshUI(); }
         }
 
+        // ---------- MASTER: sinkron inkremental (hemat reads) ----------
+        // Pertama kali di perangkat: baca semua (1x). Selanjutnya hanya dokumen yang berubah (field 'u').
+        const MASTER_LS = 'zs_master_cache_v1';
+        let masterSyncedAt = 0, masterEpoch = 0, masterSyncing = null, _syncTimer = null;
+        function setMasterRows(rows) {
+            window.appState['master_inventory'] = rows; masterVer++;
+            masterMap = new Map(rows.map(m => [String(m.code || '').toLowerCase(), m]));
+        }
+        function loadMasterCache() {
+            try {
+                const c = JSON.parse(localStorage.getItem(MASTER_LS) || 'null');
+                if (c && Array.isArray(c.rows) && c.rows.length) { masterSyncedAt = c.at || 0; masterEpoch = c.epoch || 0; setMasterRows(c.rows); return true; }
+            } catch (_) {}
+            return false;
+        }
+        function saveMasterCache() {
+            try { localStorage.setItem(MASTER_LS, JSON.stringify({ at: masterSyncedAt, epoch: masterEpoch, rows: window.appState['master_inventory'] })); } catch (_) {}
+        }
+        // Mengembalikan true bila ada data master yang berubah
+        async function syncMaster(forceFull = false) {
+            if (masterSyncing) { if (!forceFull) return masterSyncing; try { await masterSyncing; } catch (_) {} }
+            masterSyncing = (async () => {
+                try {
+                    const startedAt = Date.now();
+                    const mm = await window.getDoc(window.doc(db, 'meta', 'master'));   // 1 read: penanda "master dikosongkan"
+                    const epoch = mm.exists() ? (Number(mm.data().epoch) || 0) : 0;
+                    const col = window.collection(db, 'master_inventory');
+                    const have = (window.appState['master_inventory'] || []).length > 0;
+                    let changed = false;
+                    if (forceFull || !have || !masterSyncedAt || epoch !== masterEpoch) {
+                        setMasterRows(snapToArray(await window.getDocs(col))); changed = true;
+                    } else {
+                        const snap = await window.getDocs(window.query(col, window.where('u', '>', masterSyncedAt - 600000)));
+                        if (snap.size) {
+                            const map = new Map(window.appState['master_inventory'].map(m => [m._docId, m]));
+                            snap.forEach(d => map.set(d.id, { _docId: d.id, ...d.data() }));
+                            setMasterRows(Array.from(map.values())); changed = true;
+                        }
+                    }
+                    masterEpoch = epoch; masterSyncedAt = startedAt; saveMasterCache();
+                    return changed;
+                } catch (e) { console.warn('Sinkron master gagal (pakai data tersimpan):', e && e.code); return false; }
+                finally { masterSyncing = null; }
+            })();
+            return masterSyncing;
+        }
+        function maybeSyncMaster() { if (currentUser && Date.now() - masterSyncedAt > 600000) syncMaster().then(ch => { if (ch && isAppReady) debouncedRefreshUI(); }); }
+        function scheduleMasterSync() {
+            if (!currentUser || !(window.appState['master_inventory'] || []).length) return;
+            clearTimeout(_syncTimer); _syncTimer = setTimeout(() => syncMaster().then(ch => { if (ch && isAppReady) debouncedRefreshUI(); }), 1500);
+        }
+        async function refreshMasterNow() {
+            showGlobalLoader();
+            const ch = await syncMaster();
+            hideGlobalLoader(); if (isAppReady && currentUser) refreshUI();
+            showToast(ch ? 'Stok master diperbarui' : 'Stok master sudah terbaru');
+        }
+
+        // ---------- USERS: baca per dokumen, bukan seluruh koleksi ----------
+        async function fetchUserDoc(username) {
+            const name = String(username || '').trim(); if (!name) return null;
+            try {
+                const sn = await window.getDoc(window.doc(db, 'users', name.toLowerCase()));
+                if (sn.exists()) return { _docId: sn.id, ...sn.data() };
+            } catch (e) { if (e && e.code !== 'invalid-argument') throw e; }
+            const qs = await window.getDocs(window.query(window.collection(db, 'users'), window.where('username', '==', name), window.limit(1)));
+            if (!qs.empty) { const d = qs.docs[0]; return { _docId: d.id, ...d.data() }; }
+            return null;
+        }
+        async function loadUsersAdmin() {
+            if (!currentUser || currentUser.departemen !== 'Superadmin') return;
+            try { window.appState['users'] = snapToArray(await window.getDocs(window.collection(db, 'users'))); if (currentActiveTab === 'tab-sistem') renderSystemTables(); }
+            catch (e) { console.error('Gagal memuat daftar user:', e); }
+        }
+
         function startDataListeners() {
             if (!currentUser) return;
             if (!listenersOn) {
@@ -958,13 +914,17 @@
                 dataGate = new Set(['master_inventory', 'bazaars_list']);
                 showGlobalLoader(); armGateTimeout();
 
-                unsubs.master = window.onSnapshot(window.collection(db, 'master_inventory'), (snapshot) => {
-                    const arr = snapToArray(snapshot);
-                    window.appState['master_inventory'] = arr; masterVer++;
-                    masterMap = new Map(arr.map(m => [String(m.code || '').toLowerCase(), m]));
-                    gateDone('master_inventory');
-                    if (isAppReady) debouncedRefreshUI();
-                }, (err) => { console.error('Listener error [master_inventory]:', err); gateDone('master_inventory'); });
+                // Master: tampil instan dari cache perangkat, lalu sinkron hanya yang berubah
+                if (loadMasterCache()) { gateDone('master_inventory'); syncMaster().then(ch => { if (ch && isAppReady) debouncedRefreshUI(); }); }
+                else { syncMaster().finally(() => gateDone('master_inventory')); }
+
+                // Pantau HANYA akun sendiri (1 dokumen) untuk deteksi dihapus/diubah admin
+                unsubs.me = window.onSnapshot(window.doc(db, 'users', String(currentUser.username).toLowerCase()), (snap) => {
+                    if (snap.metadata.fromCache || !currentUser) return;
+                    if (!snap.exists()) return forceLogout('Akun Anda telah dihapus oleh admin.');
+                    const me = snap.data();
+                    if (me.password !== currentUser.password || me.departemen !== currentUser.departemen) forceLogout('Data akun Anda diubah. Silakan login ulang.');
+                }, (err) => console.error('Listener error [akun]:', err));
 
                 unsubs.bazaars = window.onSnapshot(window.collection(db, 'bazaars_list'), (snapshot) => {
                     window.appState['bazaars_list'] = snapToArray(snapshot);
@@ -1004,18 +964,21 @@
             Object.keys(unsubs).forEach(k => { if (unsubs[k]) { try { unsubs[k](); } catch (_) {} unsubs[k] = null; } });
             listenersOn = false; itemsKey = null; dataGate.clear();
             ['master_inventory', 'bazaars_list', 'bazaar_items', 'activity_logs'].forEach(c => { window.appState[c] = []; });
-            masterMap = new Map(); itemMap = new Map(); masterVer++;
+            masterMap = new Map(); itemMap = new Map(); masterVer++; masterSyncedAt = 0; masterEpoch = 0; _logsAt = 0;
         }
 
-        function startLogs() {
-            if (unsubs.logs || !currentUser || currentUser.departemen !== 'Superadmin') return;
-            const q = window.query(window.collection(db, 'activity_logs'), window.orderBy('id', 'desc'), window.limit(100));
-            unsubs.logs = window.onSnapshot(q, (snapshot) => {
-                window.appState['activity_logs'] = snapToArray(snapshot);
+        let _logsAt = 0;
+        async function startLogs(force) {
+            if (!currentUser || currentUser.departemen !== 'Superadmin') return;
+            if (!force && Date.now() - _logsAt < 120000) return;   // jangan baca ulang bila baru dimuat
+            _logsAt = Date.now();
+            try {
+                const q = window.query(window.collection(db, 'activity_logs'), window.orderBy('id', 'desc'), window.limit(50));
+                window.appState['activity_logs'] = snapToArray(await window.getDocs(q));
                 if (currentActiveTab === 'tab-log') renderLogs();
-            }, (err) => console.error('Listener error [activity_logs]:', err));
+            } catch (e) { console.error('Gagal memuat log:', e); }
         }
-        function stopLogs() { if (unsubs.logs) { unsubs.logs(); unsubs.logs = null; } }
+        function stopLogs() {}
 
         // Hapus log aktivitas (Superadmin). Dihapus per 400 dokumen; biaya: 1 baca + 1 hapus per log yang dihapus.
         async function hapusLog() {
@@ -1043,7 +1006,7 @@
                     if (snap.size < 400) break;
                 }
                 hideGlobalLoader();
-                logActivity('Hapus Log', `Menghapus ${total} log aktivitas (${opt.toLowerCase()})`);
+                logActivity('Hapus Log', `Menghapus ${total} log aktivitas (${opt.toLowerCase()})`); window.appState['activity_logs'] = []; renderLogs();
                 UI.alert("Sukses", `${total} log berhasil dihapus.`, "success");
             } catch (e) { showWriteError(e); }
         }
@@ -1056,56 +1019,28 @@
             return snapToArray(snap).filter(i => !onlyActive || i.status === 'active');
         }
 
-        window.addEventListener('firebase-ready', () => {
-            const markLoaded = () => { loadedCollections.add('users'); checkInitialLoad(); };
-            window.onSnapshot(window.collection(db, 'users'), (snapshot) => {
-                const fetchedItems = snapToArray(snapshot);
+        window.addEventListener('firebase-ready', () => { loadedCollections.add('users'); checkInitialLoad(); });
 
-                // Buat admin default HANYA jika data benar-benar dari server & kosong
-                if (fetchedItems.length === 0 && !snapshot.metadata.fromCache) {
-                    window.setDoc(window.doc(db, 'users', 'admin'), { username: 'admin', password: 'admin', departemen: 'Superadmin' });
-                }
-                window.appState['users'] = fetchedItems;
-
-                if (isAppReady && currentUser && !snapshot.metadata.fromCache) {
-                    const me = fetchedItems.find(u => String(u.username).toLowerCase() === String(currentUser.username).toLowerCase());
-                    if (!me) forceLogout('Akun Anda telah dihapus oleh admin.');
-                    else if (me.password !== currentUser.password || me.departemen !== currentUser.departemen) forceLogout('Data akun Anda diubah. Silakan login ulang.');
-                }
-                markLoaded();
-                if (isAppReady && currentUser && currentActiveTab === 'tab-sistem') debouncedRefreshUI();
-            }, (err) => { console.error('Listener error [users]:', err); markLoaded(); });
-
-            // Pengaman: jangan biarkan layar loading menggantung selamanya bila jaringan bermasalah
-            setTimeout(() => { if (!isAppReady) { console.warn('Loading timeout - lanjut dengan data yang tersedia'); markLoaded(); } }, 10000);
-        });
-
-        function checkInitialLoad() {
-            if (!isAppReady && loadedCollections.size === totalCollectionsToLoad) {
-                isAppReady = true;
-                document.getElementById('dbLoading').classList.add('hidden'); 
-                let savedUser = sessionStorage.getItem('loggedInUser');
-                
-                if(savedUser && window.appState['users']) {
-                    let parsedUser = JSON.parse(savedUser);
-                    let isUserStillExists = window.appState['users'].find(u => u.username === parsedUser.username && u.password === parsedUser.password);
-                    
-                    if(isUserStillExists) {
-                        currentUser = parsedUser;
-                        showDashboard();
-                    } else {
-                        sessionStorage.removeItem('loggedInUser');
-                        showLogin();
-                    }
-                } else {
-                    showLogin();
-                }
+        async function checkInitialLoad() {
+            if (isAppReady || loadedCollections.size < totalCollectionsToLoad) return;
+            isAppReady = true;
+            let saved = null; try { saved = JSON.parse(sessionStorage.getItem('loggedInUser') || 'null'); } catch (_) {}
+            if (saved && saved.username) {
+                let ok = false;
+                try {
+                    const u = await fetchUserDoc(saved.username);   // 1 read
+                    ok = !!(u && u.password === saved.password && u.departemen === saved.departemen);
+                } catch (e) { ok = true; }   // offline: percayai sesi yang tersimpan
+                if (ok) { currentUser = saved; document.getElementById('dbLoading').classList.add('hidden'); showDashboard(); return; }
+                sessionStorage.removeItem('loggedInUser');
             }
+            document.getElementById('dbLoading').classList.add('hidden');
+            showLogin();
         }
 
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => { 
-                navigator.serviceWorker.register('./sw.js?v=update9').catch(e => console.log(e)); 
+                navigator.serviceWorker.register('./sw.js?v=update10').catch(e => console.log(e)); 
             });
         }
 
@@ -1447,30 +1382,35 @@
         function showRegister() { document.getElementById('loginSection').classList.add('hidden'); document.getElementById('registerSection').classList.remove('hidden'); }
 
         async function login() {
-            if (loadedCollections.size < totalCollectionsToLoad) return UI.alert("Loading", "Sistem sedang mengunduh data dari cloud, harap tunggu...", "warning");
-            let user = document.getElementById('loginUser').value.trim(); let pass = document.getElementById('loginPass').value; let users = DB.get('users');
-            let validUser = users.find(u => u.username.toLowerCase() === user.toLowerCase() && u.password === pass);
-            if(validUser) { 
-                showGlobalLoader();
-                setTimeout(() => {
-                    currentUser = validUser; 
-                    sessionStorage.setItem('loggedInUser', JSON.stringify(validUser));
-                    logActivity('Login', 'Berhasil login ke sistem');
-                    showDashboard(); 
-                    document.getElementById('loginUser').value = ''; document.getElementById('loginPass').value = ''; 
-                    if (dataGate.size === 0) hideGlobalLoader();
-                }, 0);
-            } else { await UI.alert("Gagal", "Username/Password salah.", "error"); }
+            let user = document.getElementById('loginUser').value.trim(); let pass = document.getElementById('loginPass').value;
+            if (!user || !pass) return UI.alert("Peringatan", "Username dan password wajib diisi.", "warning");
+            showGlobalLoader();
+            let validUser = null;
+            try {
+                let u = await fetchUserDoc(user);
+                if (!u && user.toLowerCase() === 'admin') {
+                    // Database users benar-benar kosong -> buat admin awal
+                    const any = await window.getDocs(window.query(window.collection(db, 'users'), window.limit(1)));
+                    if (any.empty && !any.metadata.fromCache) { u = { username: 'admin', password: 'admin', departemen: 'Superadmin' }; await window.setDoc(window.doc(db, 'users', 'admin'), u); u._docId = 'admin'; }
+                }
+                if (u && u.password === pass) validUser = u;
+            } catch (e) { hideGlobalLoader(); return UI.alert("Gagal", "Tidak dapat terhubung ke server. Periksa internet atau kuota Firestore.", "error"); }
+            if (validUser) {
+                currentUser = validUser;
+                sessionStorage.setItem('loggedInUser', JSON.stringify(validUser));
+                logActivity('Login', 'Berhasil login ke sistem');
+                showDashboard();
+                document.getElementById('loginUser').value = ''; document.getElementById('loginPass').value = '';
+                if (dataGate.size === 0) hideGlobalLoader();
+            } else { hideGlobalLoader(); await UI.alert("Gagal", "Username/Password salah.", "error"); }
         }
         async function register() {
-            if (loadedCollections.size < totalCollectionsToLoad) return UI.alert("Loading", "Sistem sedang mengunduh data dari cloud, harap tunggu...", "warning");
             let user = document.getElementById('regUser').value.trim(); let pass = document.getElementById('regPass').value; let dept = document.getElementById('regDept').value;
             if(!user || !pass) return UI.alert("Peringatan", "Wajib diisi!", "warning");
             
             showGlobalLoader();
             try {
-                let users = DB.get('users');
-                if(!users.find(u => u.username.toLowerCase() === user.toLowerCase())) {
+                if(!(await fetchUserDoc(user))) {
                     {
                         const uRef = window.doc(db, 'users', user.toLowerCase()); const uData = { username: user, password: pass, departemen: dept };
                         if (navigator.onLine && window.runTransaction) {
@@ -1486,15 +1426,13 @@
             } catch (e) { showWriteError(e); }
         }
         async function lupaPassword() {
-            if (loadedCollections.size < totalCollectionsToLoad) return UI.alert("Loading", "Harap tunggu sistem selesai memuat data...", "warning");
             let user = await UI.prompt("Lupa Password", "Masukkan Username:"); if (!user) return;
-            let users = DB.get('users'); let uIdx = users.findIndex(u => u.username.toLowerCase() === user.trim().toLowerCase());
-            if (uIdx === -1) return UI.alert("Error", "Username tidak ditemukan!", "error");
+            let userItem; try { userItem = await fetchUserDoc(user); } catch (e) { return UI.alert("Error", "Tidak dapat terhubung ke server.", "error"); }
+            if (!userItem) return UI.alert("Error", "Username tidak ditemukan!", "error");
             let newPass = await UI.prompt("Reset Password", `Masukkan password BARU:`); if (!newPass) return;
             
             showGlobalLoader();
             try {
-                let userItem = users[uIdx];
                 await window.updateDoc(window.doc(db, 'users', userItem._docId), { password: newPass });
                 hideGlobalLoader();
                 UI.alert("Sukses", "Password diperbarui.", "success"); 
@@ -1565,7 +1503,7 @@
         function openTab(tabId) {
             currentActiveTab = tabId; 
             resetPage(); 
-            if (tabId === 'tab-log') startLogs(); else stopLogs();
+            if (tabId === 'tab-log') startLogs(); else if (tabId === 'tab-sistem') loadUsersAdmin(); else if (tabId === 'tab-master' || tabId === 'tab-permintaan') maybeSyncMaster();
 
             ['tab-master', 'tab-permintaan', 'tab-packing', 'tab-stok', 'tab-riwayat', 'tab-sistem', 'tab-log'].forEach(id => { let el = document.getElementById(id); if(el) el.classList.remove('active'); });
             document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
@@ -1653,7 +1591,7 @@
             try {
                 let promises = [];
                 codesToUpdate.forEach(d => {
-                    promises.push(WB.update(window.doc(db, 'master_inventory', d.ref._docId), { total: window.increment(-qty) }));
+                    promises.push(WB.update(window.doc(db, 'master_inventory', d.ref._docId), { total: window.increment(-qty), u: Date.now() }));
                     
                     let existing = DB.get('bazaar_items').find(i => i.code === d.code && i.bazaar_name === activeBazaarName && i.status === 'active');
                     if (existing) {
@@ -1744,7 +1682,7 @@
                 let bItems = DB.get('bazaar_items');
 
                 pendingUploadData.forEach(d => {
-                    promises.push(WB.update(window.doc(db, 'master_inventory', d._mDocId), { total: window.increment(-d.qty) }));
+                    promises.push(WB.update(window.doc(db, 'master_inventory', d._mDocId), { total: window.increment(-d.qty), u: Date.now() }));
                     
                     let existing = bItems.find(i => i.code === d.code && i.bazaar_name === activeBazaarName && i.status === 'active');
                     let finalKet = d.ketSales || "-";
@@ -1951,13 +1889,13 @@
                             const mSnap = await tx.get(mRef);
                             const avail = mSnap.exists() ? (Number(mSnap.data().total) || 0) : 0;
                             if (diff < 0 && avail < -diff) throw new Error(`APP:Stok master ${item.code} tidak cukup (tersisa ${avail} pcs).`);
-                            tx.update(mRef, { total: window.increment(diff) });
+                            tx.update(mRef, { total: window.increment(diff), u: Date.now() });
                         }
                         tx.update(iRef, payload);
                     });
                 } else {
                     WB.update(iRef, payload);
-                    if (diffStore !== 0 && mItem) WB.update(window.doc(db, 'master_inventory', mItem._docId), { total: window.increment(diffStore) });
+                    if (diffStore !== 0 && mItem) WB.update(window.doc(db, 'master_inventory', mItem._docId), { total: window.increment(diffStore), u: Date.now() });
                     await WB.flush();
                 }
                 console.info('[packing] tersimpan', item.code, payload);
@@ -2030,13 +1968,13 @@
                             const mSnap = await tx.get(mRef);
                             const avail = mSnap.exists() ? (Number(mSnap.data().total) || 0) : 0;
                             if (diff < 0 && avail < -diff) throw new Error(`APP:Stok master ${itemRef.code} tidak cukup (tersisa ${avail} pcs).`);
-                            tx.update(mRef, { total: window.increment(diff) });
+                            tx.update(mRef, { total: window.increment(diff), u: Date.now() });
                         }
                         tx.update(iRef, mk(cur));
                     });
                 } else {
                     WB.update(iRef, mk(itemRef));
-                    if (diffStore !== 0 && mItem) WB.update(window.doc(db, 'master_inventory', mItem._docId), { total: window.increment(diffStore) });
+                    if (diffStore !== 0 && mItem) WB.update(window.doc(db, 'master_inventory', mItem._docId), { total: window.increment(diffStore), u: Date.now() });
                     await WB.flush();
                 }
                 logActivity('Revisi Terima', `Menerima kode: ${itemRef.code} dengan revisi QTY: ${newQty} pcs`);
@@ -2258,439 +2196,6 @@
             }
         }
 
-        // ==========================================
-        // KARDUS -> DISPLAY (lokasi barang di booth)
-        // Data lokasi awal dibaca dari teks kardus hasil packing gudang, perpindahan disimpan di item.pindah_display
-        // ==========================================
-        const kdNorm = (v) => String(v || '').trim().replace(/\s+/g, ' ').toLowerCase();
-        const kdDiterima = (i) => i.status === 'active' && (i.status_pengiriman === 'Diterima Sales' || i.status_pengiriman === 'Diterima Sales (Revisi)');
-
-        function parseKardusItem(item) {
-            let raw = String(item.kardus || '').trim();
-            if (!raw || raw === '-') return [];
-            let parts = raw.split('&').map(p => p.trim()).filter(Boolean);
-            let re = /^(.*?)\s*\(\s*(\d+)\s*pcs\s*\)$/i;
-            let parsed = parts.map(p => { let m = p.match(re); return m ? { name: m[1].trim() || 'Kardus', qty: parseInt(m[2]) } : null; });
-            if (parsed.length && parsed.every(Boolean)) return parsed.map(b => ({ name: b.name, key: kdNorm(b.name), qty: b.qty, isDisplay: /display/i.test(b.name) }));
-            return [{ name: raw, key: kdNorm(raw), qty: item.qty_in || 0, isDisplay: /display/i.test(raw) }];
-        }
-
-        // Hitung posisi barang sekarang: display = sisa stok - total sisa di kardus cadangan
-        function lokasiItem(item) {
-            let aq = item.qty_revisi_sales !== undefined ? item.qty_revisi_sales : item.qty_in;
-            let sisa = Math.max(0, (aq || 0) - (item.qty_sold || 0));
-            let boxes = parseKardusItem(item);
-            let cad = boxes.filter(b => !b.isDisplay).map(b => ({ name: b.name, key: b.key, qty: b.qty }));
-            let dispNames = boxes.filter(b => b.isDisplay).map(b => b.name);
-            (item.pindah_display || []).filter(m => String(m.src || '') === String(item.kardus || '')).forEach(m => {
-                let b = cad.find(x => x.key === m.key); if (b) b.qty = Math.max(0, b.qty - (m.qty || 0));
-            });
-            let ctot = cad.reduce((a, b) => a + b.qty, 0);
-            let overflow = Math.max(0, ctot - sisa), approx = overflow > 0;
-            for (let i = cad.length - 1; i >= 0 && overflow > 0; i--) { let t = Math.min(cad[i].qty, overflow); cad[i].qty -= t; overflow -= t; }
-            let cadAda = cad.filter(b => b.qty > 0);
-            let display = Math.max(0, sisa - cadAda.reduce((a, b) => a + b.qty, 0));
-            return { sisa, display, cad: cadAda, dispNames, approx, hasBoxes: boxes.length > 0 };
-        }
-
-        function lokasiHTML(item) {
-            let l = lokasiItem(item);
-            if (!l.hasBoxes && !(item.pindah_display || []).length) return '';
-            let parts = [];
-            if (l.display === 0 && l.cad.length) parts.push(`<span style="color:var(--danger); font-weight:700;">🏬 Display: 0 ⚠️ habis</span>`);
-            else parts.push(`<span style="color:var(--success); font-weight:700;">🏬 Display: ${l.display}</span>`);
-            l.cad.forEach(b => parts.push(`<span style="color:var(--info);">📦 ${esc(b.name)}: ${b.qty}</span>`));
-            return `<br><span style="font-size:0.75rem;">${parts.join(' · ')}${l.approx ? ' <i>(perkiraan)</i>' : ''}</span>`;
-        }
-
-        function kdMatchFilter(item, k, f) {
-            if (f === '') return true;
-            if (currentUser.departemen !== 'Gudang' && kdDiterima(item)) {
-                let l = lokasiItem(item);
-                if (l.hasBoxes) {
-                    let names = l.cad.map(b => b.name.toLowerCase());
-                    if (l.display > 0) names.push('display', ...l.dispNames.map(n => n.toLowerCase()));
-                    return names.some(n => n.includes(f));
-                }
-            }
-            return String(k).toLowerCase().includes(f);
-        }
-
-        let kdSel = {};          // { docId: qty } untuk mode "pilih barang"
-        let kdBoxRows = [];      // semua barang di kardus terpilih
-
-        function kdBoxMap() {
-            let map = new Map();
-            DB.get('bazaar_items').filter(i => i.bazaar_name === activeBazaarName && kdDiterima(i)).forEach(i => {
-                lokasiItem(i).cad.forEach(b => {
-                    let e = map.get(b.key); if (!e) { e = { key: b.key, name: b.name, total: 0, rows: [] }; map.set(b.key, e); }
-                    e.total += b.qty; e.rows.push({ docId: i._docId, code: i.code, product: i.product, variant: i.variant, brand: i.brand, max: b.qty });
-                });
-            });
-            return map;
-        }
-
-        function bukaKardusDisplay() {
-            if (!activeBazaarName) return UI.alert('Pilih Bazaar', 'Pilih bazaar terlebih dahulu.', 'warning');
-            kdSel = {}; document.querySelector('input[name="kdMode"][value="utuh"]').checked = true;
-            document.getElementById('kdSearch').value = ''; document.getElementById('kdRiwayat').classList.add('hidden');
-            kdIsiPilihanKardus();
-            document.getElementById('kardusModal').classList.add('active');
-        }
-        function tutupKardusDisplay() { document.getElementById('kardusModal').classList.remove('active'); }
-
-        function kdIsiPilihanKardus(keep) {
-            let map = kdBoxMap(); let sel = document.getElementById('kdSelect');
-            let arr = [...map.values()].sort((a, b) => a.name.localeCompare(b.name, 'id', { numeric: true }));
-            sel.innerHTML = arr.length ? arr.map(b => `<option value="${esc(b.key)}">${esc(b.name)} — ${b.total} pcs (${b.rows.length} barang)</option>`).join('') : '<option value="">(tidak ada kardus cadangan yang tersisa)</option>';
-            if (keep && map.has(keep)) sel.value = keep;
-            kdGantiKardus();
-        }
-        function kdGantiKardus() { kdSel = {}; kdRenderRows(); }
-        function kdGantiMode() {
-            let utuh = document.querySelector('input[name="kdMode"]:checked').value === 'utuh';
-            document.getElementById('kdSearchWrap').classList.toggle('hidden', utuh);
-            kdSel = {}; kdRenderRows();
-        }
-
-        function kdRenderRows() {
-            let key = document.getElementById('kdSelect').value; let map = kdBoxMap(); let box = map.get(key);
-            let utuh = document.querySelector('input[name="kdMode"]:checked').value === 'utuh';
-            kdBoxRows = box ? box.rows.slice().sort((a, b) => String(a.product || '').localeCompare(String(b.product || '')) || String(a.variant || '').localeCompare(String(b.variant || ''))) : [];
-            let q = kdNorm(document.getElementById('kdSearch').value);
-            let show = utuh || !q ? kdBoxRows : kdBoxRows.filter(r => kdNorm(r.product + ' ' + r.variant + ' ' + r.code + ' ' + r.brand).includes(q));
-            let body = document.getElementById('kdBody');
-            if (!show.length) body.innerHTML = `<tr><td colspan="4" style="text-align:center; padding:15px; color:var(--secondary);">${kdBoxRows.length ? 'Tidak ada barang yang cocok.' : 'Tidak ada isi kardus.'}</td></tr>`;
-            else body.innerHTML = show.map(r => {
-                let checked = utuh || kdSel[r.docId] !== undefined;
-                let qtyVal = utuh ? r.max : (kdSel[r.docId] !== undefined ? kdSel[r.docId] : r.max);
-                return `<tr><td><input type="checkbox" ${checked ? 'checked' : ''} ${utuh ? 'disabled' : ''} onchange="kdCek('${r.docId}', this.checked)"></td>
-                    <td><strong>${esc(r.product)}</strong> ${esc(r.variant)}<br><code>${esc(r.code)}</code></td>
-                    <td align="center">${r.max}</td>
-                    <td><input type="number" min="1" max="${r.max}" value="${qtyVal}" ${utuh || !checked ? 'disabled' : ''} id="kdQty_${r.docId}" oninput="kdUbahQty('${r.docId}', this.value)" style="width:80px;"></td></tr>`;
-            }).join('');
-            kdUpdateRingkas();
-        }
-        function kdCek(docId, on) {
-            let r = kdBoxRows.find(x => x.docId === docId); if (!r) return;
-            if (on) kdSel[docId] = r.max; else delete kdSel[docId];
-            let inp = document.getElementById('kdQty_' + docId); if (inp) { inp.disabled = !on; inp.value = r.max; }
-            kdUpdateRingkas();
-        }
-        function kdUbahQty(docId, v) { if (kdSel[docId] !== undefined) kdSel[docId] = parseInt(v); kdUpdateRingkas(); }
-
-        function kdAmbilPilihan() {
-            let utuh = document.querySelector('input[name="kdMode"]:checked').value === 'utuh';
-            if (utuh) return { utuh, picks: kdBoxRows.map(r => ({ ...r, qty: r.max })), error: '' };
-            let picks = []; let error = '';
-            kdBoxRows.forEach(r => {
-                if (kdSel[r.docId] === undefined) return;
-                let q = kdSel[r.docId];
-                if (isNaN(q) || q <= 0 || q > r.max) error = `Qty ${r.product} ${r.variant} harus 1 sampai ${r.max}.`;
-                picks.push({ ...r, qty: q });
-            });
-            return { utuh, picks, error };
-        }
-        function kdUpdateRingkas() {
-            let { picks, error } = kdAmbilPilihan(); let tot = picks.reduce((a, r) => a + (isNaN(r.qty) ? 0 : r.qty), 0);
-            let el = document.getElementById('kdRingkas'); let btn = document.getElementById('btnSimpanKardus');
-            if (error) { el.style.color = 'var(--danger)'; el.innerText = error; btn.disabled = true; return; }
-            el.style.color = 'var(--primary)';
-            el.innerText = picks.length ? `${picks.length} barang, total ${tot} pcs akan jadi display` : 'Belum ada barang dipilih.';
-            btn.disabled = picks.length === 0;
-        }
-
-        function kdToggleRiwayat() {
-            let box = document.getElementById('kdRiwayat');
-            if (!box.classList.contains('hidden')) return box.classList.add('hidden');
-            let rows = [];
-            DB.get('bazaar_items').filter(i => i.bazaar_name === activeBazaarName).forEach(i => (i.pindah_display || []).forEach(m => rows.push({ i, m })));
-            rows.sort((a, b) => String(b.m.at || '').localeCompare(String(a.m.at || '')));
-            box.innerHTML = rows.length ? `<div class="table-responsive" style="max-height:220px; overflow:auto;"><table><thead><tr><th>Waktu</th><th>Kardus</th><th>Baju</th><th>Qty</th><th>Oleh</th></tr></thead><tbody>` +
-                rows.slice(0, 100).map(({ i, m }) => `<tr><td>${esc(m.at ? new Date(m.at).toLocaleString('id-ID') : '-')}</td><td>${esc(m.box)}${m.mode === 'utuh' ? ' <small>(utuh)</small>' : ''}</td><td>${esc(i.product)} ${esc(i.variant)}<br><code>${esc(i.code)}</code></td><td align="center"><strong>${m.qty}</strong></td><td>${esc(m.by || '-')}</td></tr>`).join('') + `</tbody></table></div>` : '<p class="info-text">Belum ada pengeluaran kardus ke display.</p>';
-            box.classList.remove('hidden');
-        }
-
-        async function simpanKardusDisplay() {
-            let sel = document.getElementById('kdSelect'); let key = sel.value; if (!key) return;
-            let boxName = (kdBoxMap().get(key) || {}).name || key;
-            let { utuh, picks, error } = kdAmbilPilihan();
-            if (error) return UI.alert('Qty Tidak Valid', error, 'error');
-            if (!picks.length) return;
-            let tot = picks.reduce((a, r) => a + r.qty, 0);
-            let yakin = await UI.confirm('Keluarkan ke Display?', `${utuh ? 'Satu kardus utuh' : 'Sebagian isi'} ${boxName}: ${picks.length} barang, total ${tot} pcs akan ditandai sebagai display.`, 'question', 'Ya, Keluarkan', 'Batal');
-            if (!yakin) return;
-
-            let at = new Date().toISOString(); let by = currentUser.username; let mode = utuh ? 'utuh' : 'sebagian'; let saved = 0;
-            showGlobalLoader();
-            try {
-                if (navigator.onLine && window.runTransaction) {
-                    for (let i = 0; i < picks.length; i += 150) {
-                        let chunk = picks.slice(i, i + 150);
-                        await runTx(async (tx) => {
-                            let refs = chunk.map(g => window.doc(db, 'bazaar_items', g.docId));
-                            let snaps = await Promise.all(refs.map(r => tx.get(r)));
-                            snaps.forEach((snap, k) => {
-                                let g = chunk[k];
-                                if (!snap.exists()) throw new Error(`APP:Barang ${g.code} sudah dihapus user lain. Silakan ulangi.`);
-                                let cur = snap.data();
-                                if (!kdDiterima(cur)) throw new Error(`APP:Barang ${g.code} sudah berubah status (diopname / belum diterima). Silakan ulangi.`);
-                                let b = lokasiItem(cur).cad.find(x => x.key === key);
-                                if (!b || b.qty < g.qty) throw new Error(`APP:Isi ${boxName} untuk ${g.code} sekarang tinggal ${b ? b.qty : 0} pcs (berubah karena user lain). Silakan buka ulang dan cek.`);
-                            });
-                            snaps.forEach((snap, k) => {
-                                let cur = snap.data();
-                                tx.update(refs[k], { pindah_display: [...(cur.pindah_display || []), { key, box: boxName, qty: chunk[k].qty, at, by, mode, src: String(cur.kardus || '') }] });
-                            });
-                        });
-                        saved += chunk.length;
-                    }
-                } else {
-                    picks.forEach(g => { let it = getItem(g.docId); WB.update(window.doc(db, 'bazaar_items', g.docId), { pindah_display: [...((it && it.pindah_display) || []), { key, box: boxName, qty: g.qty, at, by, mode, src: String((it && it.kardus) || '') }] }); });
-                    await WB.flush(); saved = picks.length;
-                }
-                logActivity('Kardus ke Display', `${boxName}: ${picks.length} barang (${tot} pcs) dikeluarkan ke display (${mode}) di bazaar ${activeBazaarName}`);
-                hideGlobalLoader(); tutupKardusDisplay();
-                UI.alert('Sukses', `${boxName}: ${picks.length} barang (${tot} pcs) sekarang tercatat sebagai display.`, 'success');
-            } catch (e) {
-                await showWriteError(e);
-                if (saved > 0) UI.alert('Sebagian Tersimpan', `${saved} dari ${picks.length} barang sudah tersimpan sebelum error. Buka ulang jendela ini untuk melihat sisanya.`, 'warning');
-            }
-        }
-
-        // ==========================================
-        // UPLOAD PACKING & KARDUS MASSAL (CSV) - Gudang
-        // Aturan sama dengan form "Kemas/Edit" per barang (savePacking)
-        // ==========================================
-        let pendingPackRows = [];
-        const PK_SUDAH_TERIMA = ['Diterima Sales', 'Diterima Sales (Revisi)'];
-
-        function pkBazaarOptions() {
-            if (activeBazaarName) return [activeBazaarName];
-            let set = new Set(); DB.get('bazaar_items').forEach(i => { if (i.status === 'active' && i.bazaar_name) set.add(i.bazaar_name); });
-            return [...set].sort();
-        }
-        function pkNamaKardus(v) { return String(v || '').replace(/[&()]/g, ' ').replace(/\s+/g, ' ').trim(); }
-        function pkBangunKardus(dName, d, sName, s) {
-            if (d > 0 && s > 0) return `${dName} (${d}pcs) & ${sName} (${s}pcs)`;
-            if (d > 0) return `${dName} (${d}pcs)`;
-            return sName;
-        }
-
-        function bukaUploadPacking() {
-            let opts = pkBazaarOptions();
-            if (!opts.length) return UI.alert('Tidak Ada Bazaar', 'Belum ada bazaar dengan barang aktif.', 'warning');
-            let sel = document.getElementById('upBazaar');
-            sel.innerHTML = opts.map(b => `<option value="${esc(b)}">${esc(b)}</option>`).join('');
-            sel.disabled = opts.length === 1;
-            document.getElementById('filePack').value = '';
-            resetPreviewPacking();
-            document.getElementById('packUploadModal').classList.add('active');
-        }
-        function tutupUploadPacking() { document.getElementById('packUploadModal').classList.remove('active'); resetPreviewPacking(); document.getElementById('filePack').value = ''; }
-        function resetPreviewPacking() { pendingPackRows = []; let b = document.getElementById('packPreview'); b.classList.add('hidden'); b.innerHTML = ''; let btn = document.getElementById('btnSimpanPack'); btn.disabled = true; btn.innerText = 'Simpan Packing'; }
-
-        function downloadTemplatePacking() {
-            let bz = document.getElementById('upBazaar').value; if (!bz) return;
-            let semua = document.getElementById('upTplScope').value === 'semua';
-            let items = DB.get('bazaar_items').filter(i => i.bazaar_name === bz && i.status === 'active' && !PK_SUDAH_TERIMA.includes(i.status_pengiriman) &&
-                (semua || (i.status_pengiriman || 'Menunggu Gudang') === 'Menunggu Gudang' || i.status_pengiriman === 'Menunggu Refill Gudang'));
-            items.sort((a, b) => String(a.brand || '').localeCompare(String(b.brand || '')) || String(a.product || '').localeCompare(String(b.product || '')) || String(a.code || '').localeCompare(String(b.code || '')));
-            let rows = [['Code', 'Brand', 'Nama_Barang', 'Variant', 'Qty_Diminta', 'Keterangan_Sales', 'Req_Display', 'Kardus', 'Display', 'Qty_Kardus']];
-            if (items.length) items.forEach(i => rows.push([i.code, i.brand, i.product, i.variant, i.original_qty || i.qty_in,
-                (i.keterangan_sales && i.keterangan_sales !== '-') ? i.keterangan_sales : '',
-                (i.display_req_qty && i.display_req_qty > 0) ? (i.display_req_qty + ' display' + (i.display_req_type === 'tambahan' ? ' (tambahan stok)' : '')) : '',
-                '', '', '']));
-            else rows.push(['ZS-001', 'Zaskia Sungkar', 'Gamis Flowy', 'Hitam', 5, '2 display', '2 display', 'K3', '2 display', 3]);
-            unduhCSV('Template_Packing_' + String(bz).replace(/[^\w\-]+/g, '_') + '.csv', rows.map(r => r.map(csvCell).join(',')).join('\r\n'));
-            if (!items.length) UI.alert('Info', 'Tidak ada barang yang menunggu packing di bazaar ini, jadi template berisi 1 baris contoh. Pilih "Semua barang" bila ingin mengedit yang sudah dikemas.', 'info');
-        }
-
-        function bacaFilePacking() {
-            let fi = document.getElementById('filePack');
-            if (!fi.files.length) return resetPreviewPacking();
-            let reader = new FileReader();
-            reader.onload = (e) => { try { olahCSVPacking(String(e.target.result || '')); } catch (err) { console.error(err); resetPreviewPacking(); UI.alert('Gagal Membaca', 'File tidak bisa dibaca. Pastikan formatnya CSV sesuai template.', 'error'); } };
-            reader.onerror = () => UI.alert('Gagal Membaca', 'File tidak bisa dibuka.', 'error');
-            reader.readAsText(fi.files[0]);
-        }
-
-        // "2 display", "display 2", atau "2" -> 2
-        function pkAngkaDisplay(raw) {
-            if (raw === '') return { v: null };
-            if (/\d+\s*[.,]\s*\d+/.test(raw)) return { err: `Display "${raw}" harus angka bulat (contoh: 2 display)` };
-            let m = raw.match(/\d+/); if (!m) return { err: `Display "${raw}" tidak ada jumlahnya (contoh: 2 display)` };
-            return { v: parseInt(m[0]) };
-        }
-
-        function olahCSVPacking(text) {
-            let bz = document.getElementById('upBazaar').value;
-            let lines = parseCSV(text.replace(/^\ufeff/, ''));
-            let head = (lines[0] || []).map(h => String(h || '').replace(/^\ufeff/, '').toLowerCase().replace(/[^a-z]/g, ''));
-            let find = (names) => head.findIndex(h => names.includes(h));
-            let col = { code: find(['code', 'kode', 'kodebarang']), status: find(['status', 'statuspacking']), refill: find(['refillhari', 'refill', 'refillday', 'harirefill']),
-                qty: find(['qtydikemas', 'qtyaktual', 'qtykirim', 'qtydikirim']), kd: find(['kardusdisplay', 'namakardusdisplay']), qd: find(['display', 'qtydisplay', 'jumlahdisplay']),
-                ks: find(['kardus', 'kardusstok', 'kardusstock', 'namakardus']), qs: find(['qtykardus', 'qtystok', 'qtystock', 'isikardus', 'qtydidalamkardus', 'qtydalamkardus', 'jumlahkardus']), note: find(['catatan', 'catatangudang']) };
-            if (col.code === -1 || [col.status, col.refill, col.qty, col.kd, col.qd, col.ks, col.qs].every(c => c === -1)) {
-                resetPreviewPacking(); return UI.alert('Format Tidak Sesuai', 'Kolom "Code" dan kolom isian (Kardus, Display, Qty_Kardus) tidak ditemukan di baris pertama. Silakan download template lalu isi sesuai kolomnya.', 'error');
-            }
-
-            let byCode = new Map();
-            DB.get('bazaar_items').filter(i => i.bazaar_name === bz).forEach(i => {
-                let k = String(i.code || '').trim().toLowerCase(); let cur = byCode.get(k);
-                if (!cur || (i.status === 'active' && cur.status !== 'active')) byCode.set(k, i);
-            });
-            let mAvail = new Map(); let seen = new Set(); let rows = []; let kosong = 0;
-            const toInt = (raw, label) => { if (raw === '') return { v: null }; let t = raw.replace(/\.0+$/, ''); if (!/^\d+$/.test(t)) return { err: `${label} "${raw}" harus angka bulat ≥ 0` }; return { v: parseInt(t) }; };
-
-            for (let r = 1; r < lines.length; r++) {
-                let cols = lines[r] || []; let cell = (idx) => idx === -1 ? '' : String(cols[idx] ?? '').trim();
-                let code = cell(col.code), stRaw = cell(col.status), refRaw = cell(col.refill), qRaw = cell(col.qty), kdRaw = cell(col.kd), qdRaw = cell(col.qd), ksRaw = cell(col.ks), qsRaw = cell(col.qs), noteRaw = cell(col.note);
-                if (!code) continue;
-                if (!stRaw && !refRaw && !qRaw && !kdRaw && !qdRaw && !ksRaw && !qsRaw) { kosong++; continue; }
-                let row = { line: r + 1, code, ok: false, reason: '', item: null };
-                const bad = (msg) => { row.reason = msg; rows.push(row); };
-                let key = code.toLowerCase();
-                if (seen.has(key)) { bad('Code muncul lebih dari sekali di file'); continue; }
-                seen.add(key);
-                let item = byCode.get(key);
-                if (!item) { bad('Code tidak ada di bazaar ini'); continue; }
-                row.item = item;
-                if (item.status !== 'active') { bad('Barang sudah diopname'); continue; }
-                if (PK_SUDAH_TERIMA.includes(item.status_pengiriman)) { bad('Sudah diterima Sales — ubah lewat tombol Kemas/Edit'); continue; }
-
-                let sl = stRaw.toLowerCase(), status;
-                if (['', 'sesuai', 'ok', 'dikemas', 'kemas'].includes(sl)) status = (sl === '' && refRaw) ? 'Refill' : 'Sesuai';
-                else if (sl === 'refill') status = 'Refill';
-                else if (['kosong', 'tidak dikemas', 'habis', 'tidak ada'].includes(sl)) status = 'Kosong';
-                else { bad(`Status "${stRaw}" tidak dikenali (Sesuai / Refill / Kosong)`); continue; }
-
-                let qty = 0, kardus = '-', ket = '', d = 0, s = 0, isKosong = status === 'Kosong';
-                if (!isKosong) {
-                    let Q = toInt(qRaw, 'Qty_Dikemas'), D = pkAngkaDisplay(qdRaw), S = toInt(qsRaw, 'Qty_Kardus');
-                    let e = Q.err || D.err || S.err; if (e) { bad(e); continue; }
-                    let dName = pkNamaKardus(kdRaw), sName = pkNamaKardus(ksRaw), total, dd = D.v, ss = S.v;
-                    if (Q.v !== null) {
-                        total = Q.v;
-                        if (dd === null && ss === null) {
-                            if (dName && sName) { bad('Isi Display / Qty_Kardus bila memakai dua kardus'); continue; }
-                            if (dName) { dd = total; ss = 0; } else if (sName) { ss = total; dd = 0; } else if (total === 0) { dd = 0; ss = 0; } else { bad('Kardus belum diisi'); continue; }
-                        } else if (dd !== null && ss === null) { ss = total - dd; if (ss < 0) { bad(`Display (${dd}) melebihi Qty_Dikemas (${total})`); continue; } }
-                        else if (ss !== null && dd === null) { dd = total - ss; if (dd < 0) { bad(`Qty_Kardus (${ss}) melebihi Qty_Dikemas (${total})`); continue; } }
-                        else if (dd + ss !== total) { bad(`Display + Qty_Kardus (${dd + ss}) tidak sama dengan Qty_Dikemas (${total})`); continue; }
-                    } else {
-                        if (dd === null && ss === null && !sName && !dName) { bad('Kardus belum diisi'); continue; }
-                        if (dd === null && dName && !sName) dd = item.qty_in;
-                        if (ss === null) {
-                            if (sName) { ss = item.qty_in - (dd || 0); if (ss < 0) { bad(`Display (${dd}) melebihi qty diminta (${item.qty_in})`); continue; } }
-                            else ss = 0;
-                        }
-                        dd = dd || 0; total = dd + ss;
-                    }
-                    d = dd; s = ss; qty = total;
-                    if (qty === 0) { if (status === 'Refill') { bad('Qty 0 tidak bisa berstatus Refill'); continue; } isKosong = true; }
-                }
-                if (isKosong) { qty = 0; kardus = '-'; ket = 'Kosong / Tidak Ada'; status = 'Kosong'; }
-                else {
-                    let orig = item.original_qty || item.qty_in;
-                    if (qty > orig) { bad(`Melebihi permintaan awal (${orig} pcs)`); continue; }
-                    let dName = pkNamaKardus(kdRaw), sName = pkNamaKardus(ksRaw);
-                    if (d > 0) { if (!dName) dName = 'Display'; else if (!/display/i.test(dName)) dName = 'Display ' + dName; }
-                    if (s > 0 && !sName) { bad(`Kardus kosong (Qty_Kardus ${s})`); continue; }
-                    if (status === 'Refill') { if (!refRaw) { bad('Refill_Hari kosong'); continue; } ket = `Refill Day ${refRaw}`; } else ket = 'Sesuai';
-                    kardus = pkBangunKardus(dName, d, sName, s);
-                }
-                if (noteRaw) ket += ` (Catatan: ${noteRaw})`;
-
-                let diff = item.qty_in - qty; let m = getMaster(item.code);
-                if (diff !== 0 && m) {
-                    if (!mAvail.has(m._docId)) mAvail.set(m._docId, Number(m.total) || 0);
-                    let av = mAvail.get(m._docId);
-                    if (diff < 0 && av < -diff) { bad(`Stok master tidak cukup (tersisa ${av} pcs)`); continue; }
-                    mAvail.set(m._docId, av + diff);
-                }
-                row.ok = true; row.qty = qty; row.kardus = kardus; row.status = status; row.diff = (m ? diff : 0); row.master = m;
-                row.payload = { status_pengiriman: status === 'Kosong' ? 'Tidak Dikemas' : 'Dikemas', kardus, keterangan_gudang: ket, qty_in: qty };
-                rows.push(row);
-            }
-            pendingPackRows = rows; renderPreviewPacking(kosong);
-        }
-
-        function renderPreviewPacking(kosong) {
-            let okRows = pendingPackRows.filter(r => r.ok), badRows = pendingPackRows.filter(r => !r.ok);
-            let totalQty = okRows.reduce((a, r) => a + r.qty, 0);
-            let box = document.getElementById('packPreview'); box.classList.remove('hidden');
-            let h = `<div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px; font-size:0.85rem; font-weight:600;">
-                <span style="color:var(--success);">✅ Valid: ${okRows.length} barang (${totalQty} pcs)</span>
-                <span style="color:var(--danger);">❌ Dilewati: ${badRows.length} baris</span>
-                ${kosong ? `<span style="color:var(--secondary);">➖ Kolom isian kosong (diabaikan): ${kosong}</span>` : ''}</div>`;
-            if (okRows.length) {
-                h += `<div class="table-responsive" style="max-height:230px; overflow:auto; margin-bottom:12px;"><table><thead><tr><th>Code</th><th>Baju</th><th>Status</th><th style="text-align:center;">Qty</th><th>Kardus</th><th>Stok Master</th></tr></thead><tbody>` +
-                    okRows.map(r => `<tr><td><code>${esc(r.item.code)}</code></td><td>${esc(r.item.product)} ${esc(r.item.variant)}</td><td>${esc(r.status)}</td><td align="center"><strong>${r.qty}</strong>${r.qty !== r.item.qty_in ? `<br><small style="color:var(--warning);">dari ${r.item.qty_in}</small>` : ''}</td><td>${esc(r.kardus)}</td><td>${r.diff > 0 ? `<span style="color:var(--success);">+${r.diff} kembali</span>` : (r.diff < 0 ? `<span style="color:var(--danger);">${r.diff} diambil</span>` : '-')}</td></tr>`).join('') + `</tbody></table></div>`;
-            }
-            if (badRows.length) {
-                h += `<div style="color:var(--danger); font-weight:700; font-size:0.85rem; margin-bottom:6px;">Baris berikut tidak akan disimpan (perbaiki di file lalu upload ulang bila perlu):</div>
-                <div class="table-responsive" style="max-height:200px; overflow:auto;"><table><thead><tr><th>Baris</th><th>Code</th><th>Alasan</th></tr></thead><tbody>` +
-                    badRows.map(r => `<tr><td>${r.line}</td><td>${esc(r.code)}</td><td style="color:var(--danger);">${esc(r.reason)}</td></tr>`).join('') + `</tbody></table></div>`;
-            }
-            if (!okRows.length && !badRows.length) h += `<p class="info-text">Tidak ada baris yang terisi. Isi kolom Status / Kardus pada template lalu upload lagi.</p>`;
-            box.innerHTML = h;
-            let btn = document.getElementById('btnSimpanPack');
-            btn.disabled = okRows.length === 0; btn.innerText = okRows.length ? `Simpan ${okRows.length} Packing (${totalQty} pcs)` : 'Simpan Packing';
-        }
-
-        async function simpanUploadPacking() {
-            let okRows = pendingPackRows.filter(r => r.ok); if (!okRows.length) return;
-            let totalQty = okRows.reduce((a, r) => a + r.qty, 0);
-            let yakin = await UI.confirm('Simpan Packing?', `${okRows.length} barang (total ${totalQty} pcs) akan ditandai Dikemas / Kosong dan stok master disesuaikan bila qty berbeda dari permintaan.`, 'question', 'Ya, Simpan', 'Batal');
-            if (!yakin) return;
-
-            showGlobalLoader(); let saved = 0;
-            try {
-                if (navigator.onLine && window.runTransaction) {
-                    for (let i = 0; i < okRows.length; i += 100) {
-                        let chunk = okRows.slice(i, i + 100);
-                        await runTx(async (tx) => {
-                            let iRefs = chunk.map(g => window.doc(db, 'bazaar_items', g.item._docId));
-                            let mIds = [...new Set(chunk.map(g => g.master && g.master._docId).filter(Boolean))];
-                            let mRefs = mIds.map(id => window.doc(db, 'master_inventory', id));
-                            let iSnaps = await Promise.all(iRefs.map(r => tx.get(r)));
-                            let mSnaps = await Promise.all(mRefs.map(r => tx.get(r)));
-                            let avail = new Map(mIds.map((id, k) => [id, mSnaps[k].exists() ? (Number(mSnaps[k].data().total) || 0) : 0]));
-                            let delta = new Map();
-                            iSnaps.forEach((snap, k) => {
-                                let g = chunk[k];
-                                if (!snap.exists()) throw new Error(`APP:Barang ${g.item.code} sudah dihapus user lain. Upload dibatalkan, silakan ulangi.`);
-                                let cur = snap.data();
-                                if (cur.status !== 'active') throw new Error(`APP:Barang ${g.item.code} sudah diopname. Upload dibatalkan, silakan ulangi.`);
-                                if (PK_SUDAH_TERIMA.includes(cur.status_pengiriman)) throw new Error(`APP:Barang ${g.item.code} baru saja diterima Sales. Upload dibatalkan, silakan ulangi.`);
-                                if (g.qty > (cur.original_qty || cur.qty_in)) throw new Error(`APP:Qty ${g.item.code} melebihi permintaan awal. Upload dibatalkan, silakan ulangi.`);
-                                let diff = cur.qty_in - g.qty;
-                                if (diff !== 0 && g.master) delta.set(g.master._docId, (delta.get(g.master._docId) || 0) + diff);
-                            });
-                            delta.forEach((d, id) => { if (d < 0 && avail.get(id) < -d) throw new Error(`APP:Stok master tidak cukup untuk upload ini (tersisa ${avail.get(id)} pcs, butuh ${-d} pcs). Upload dibatalkan.`); });
-                            iRefs.forEach((r, k) => tx.update(r, chunk[k].payload));
-                            delta.forEach((d, id) => { if (d !== 0) tx.update(mRefs[mIds.indexOf(id)], { total: window.increment(d) }); });
-                        });
-                        chunk.forEach(g => patchLocalItem(g.item._docId, g.payload));
-                        saved += chunk.length;
-                    }
-                } else {
-                    okRows.forEach(g => {
-                        WB.update(window.doc(db, 'bazaar_items', g.item._docId), g.payload);
-                        let diff = g.item.qty_in - g.qty; if (diff !== 0 && g.master) WB.update(window.doc(db, 'master_inventory', g.master._docId), { total: window.increment(diff) });
-                    });
-                    await WB.flush(); okRows.forEach(g => patchLocalItem(g.item._docId, g.payload)); saved = okRows.length;
-                }
-                logActivity('Upload Packing', `Upload packing ${okRows.length} barang (${totalQty} pcs) via CSV untuk bazaar ${document.getElementById('upBazaar').value}`);
-                hideGlobalLoader(); tutupUploadPacking(); renderTablesBazaar();
-                UI.alert('Sukses', `${okRows.length} barang (${totalQty} pcs) berhasil dicatat packing-nya.`, 'success');
-            } catch (e) {
-                await showWriteError(e);
-                if (saved > 0) UI.alert('Sebagian Tersimpan', `${saved} dari ${okRows.length} barang sudah tersimpan sebelum error. Upload ulang file yang sama aman dilakukan (baris yang sudah tersimpan akan sesuai ulang).`, 'warning');
-            }
-        }
-
         async function mintaKardusDisplay(id) {
             let item = getItem(id); if(!item) return;
 
@@ -2705,7 +2210,7 @@
                 try {
                     let promises = [];
                     let mItem = getMaster(item.code);
-                    if(mItem) promises.push(WB.update(window.doc(db, 'master_inventory', mItem._docId), { total: window.increment(-reqQty) }));
+                    if(mItem) promises.push(WB.update(window.doc(db, 'master_inventory', mItem._docId), { total: window.increment(-reqQty), u: Date.now() }));
 
                     let prevNote = (item.keterangan_sales && item.keterangan_sales !== "-") ? item.keterangan_sales + " | " : "";
                     promises.push(WB.update(window.doc(db, 'bazaar_items', item._docId), {
@@ -2767,13 +2272,13 @@
                         const snap = await tx.get(iRef);
                         if (!snap.exists()) throw new Error('APP:Barang ini sudah dihapus oleh user lain.');
                         const { upd, restore, q } = build(snap.data());
-                        if (restore && mItem) tx.update(window.doc(db, 'master_inventory', mItem._docId), { total: window.increment(q) });
+                        if (restore && mItem) tx.update(window.doc(db, 'master_inventory', mItem._docId), { total: window.increment(q), u: Date.now() });
                         tx.update(iRef, upd);
                     });
                 } else {
                     const { upd, restore, q } = build(item);
                     WB.update(iRef, upd);
-                    if (restore && mItem) WB.update(window.doc(db, 'master_inventory', mItem._docId), { total: window.increment(q) });
+                    if (restore && mItem) WB.update(window.doc(db, 'master_inventory', mItem._docId), { total: window.increment(q), u: Date.now() });
                     await WB.flush();
                 }
                 logActivity('Batal Display', `Membatalkan Kardus Display kode: ${item.code}`);
@@ -2818,7 +2323,7 @@
                 let mItem = getMaster(item.code); 
                 if(mItem) {
                     let actualQty = item.qty_revisi_sales !== undefined ? item.qty_revisi_sales : item.qty_in;
-                    promises.push(WB.update(window.doc(db, 'master_inventory', mItem._docId), { total: window.increment(actualQty - item.qty_sold) }));
+                    promises.push(WB.update(window.doc(db, 'master_inventory', mItem._docId), { total: window.increment(actualQty - item.qty_sold), u: Date.now() }));
                 }
             });
             await WB.flush();
@@ -2841,12 +2346,12 @@
                         if (!snap.exists()) throw new Error('APP:Barang ini sudah dihapus oleh user lain.');
                         const it = snap.data();
                         if (it.status !== 'active') throw new Error('APP:Barang ini sudah diopname, tidak bisa dihapus dari sini.');
-                        if (mItem) tx.update(window.doc(db, 'master_inventory', mItem._docId), { total: window.increment(restoreOf(it)) });
+                        if (mItem) tx.update(window.doc(db, 'master_inventory', mItem._docId), { total: window.increment(restoreOf(it)), u: Date.now() });
                         tx.delete(iRef);
                     });
                 } else {
                     WB.delExisting(iRef);
-                    if (mItem) WB.update(window.doc(db, 'master_inventory', mItem._docId), { total: window.increment(restoreOf(itemRef)) });
+                    if (mItem) WB.update(window.doc(db, 'master_inventory', mItem._docId), { total: window.increment(restoreOf(itemRef)), u: Date.now() });
                     await WB.flush();
                 }
                 logActivity('Hapus Barang', `Menghapus permintaan barang kode: ${itemRef.code}`);
@@ -2866,7 +2371,7 @@
                     let mItem = getMaster(item.code); 
                     if(mItem) {
                         let actualQty = item.qty_revisi_sales !== undefined ? item.qty_revisi_sales : item.qty_in;
-                        promises.push(WB.update(window.doc(db, 'master_inventory', mItem._docId), { total: window.increment(actualQty - item.qty_sold) }));
+                        promises.push(WB.update(window.doc(db, 'master_inventory', mItem._docId), { total: window.increment(actualQty - item.qty_sold), u: Date.now() }));
                     }
                 });
                 await WB.flush();
@@ -2955,7 +2460,7 @@
                         if(fSStat === 'tidak_dikemas') matchStat = (st === 'Tidak Dikemas');
                         if(fSStat === 'diterima') matchStat = (st === 'Diterima Sales' || st === 'Diterima Sales (Revisi)');
 
-                        if(b.toLowerCase().includes(fSB) && p.toLowerCase().includes(fSP) && kdMatchFilter(item, k, fSK) && matchStat) {
+                        if(b.toLowerCase().includes(fSB) && p.toLowerCase().includes(fSP) && (fSK === "" || k.toLowerCase().includes(fSK)) && matchStat) {
                             filteredItems.push(item);
                         }
                     }
@@ -2991,7 +2496,7 @@
                         if (item.qty_revisi_sales !== undefined && item.qty_revisi_sales !== item.qty_in) {
                             qtyGudangDisplay = `<span style="text-decoration:line-through; color:var(--danger);">${item.qty_in}</span><br><span style="color:var(--warning); font-size:1.1rem; font-weight:bold;">Revisi: ${item.qty_revisi_sales}</span>`;
                         }
-                        hSK += `<tr class="${tClass}" id="row_sk_${item._docId}"><td><strong>${b}</strong></td><td>${p}</td><td>${v}</td><td><code>${c}</code></td><td align="center"><strong>${orig} pcs</strong>${ketSalesTxt}</td><td align="center">${qtyGudangDisplay}</td><td>${bdg}<br><small>${kg}</small>${kdText}</td><td><button class="btn-info" onclick="openPackingModal('${item._docId}')">Kemas/Edit</button>${currentUser.departemen === 'Superadmin' ? `<button class="btn-secondary" style="margin-top:4px;" onclick="editItemSatu('${item._docId}')">✏️ Edit Data</button>` : ''}</td></tr>`;
+                        hSK += `<tr class="${tClass}" id="row_sk_${item._docId}"><td><strong>${b}</strong></td><td>${p}</td><td>${v}</td><td><code>${c}</code></td><td align="center"><strong>${orig} pcs</strong>${ketSalesTxt}</td><td align="center">${qtyGudangDisplay}</td><td>${bdg}<br><small>${kg}</small>${kdText}</td><td><button class="btn-info" onclick="openPackingModal('${item._docId}')">Kemas/Edit</button></td></tr>`;
                     }
                     if (isStokTab) {
                         if(currentUser.departemen === 'Gudang') {
@@ -3004,7 +2509,7 @@
                             }
                             
                             let bJ = (st === 'Diterima Sales' || st === 'Diterima Sales (Revisi)') ? `<button class="btn-success" style="width:100%; margin-bottom:5px;" onclick="catatPenjualan('${item._docId}')">💸 Jual</button>` : '';
-                            let bO = currentUser.departemen === 'Superadmin' ? `<button class="btn-warning" style="width:100%; margin-bottom:5px;" onclick="stockOpname('${item._docId}')">📋 Opname</button><button class="btn-secondary" style="width:100%; margin-bottom:5px;" onclick="editItemSatu('${item._docId}')">✏️ Edit Data</button>` : '';
+                            let bO = currentUser.departemen === 'Superadmin' ? `<button class="btn-warning" style="width:100%; margin-bottom:5px;" onclick="stockOpname('${item._docId}')">📋 Opname</button>` : '';
                             
                             let bD = '';
                             if (item.display_req_qty && item.display_req_qty > 0) {
@@ -3021,7 +2526,7 @@
                                 qtyDisplay += `<div style="font-size:0.85rem; font-weight:bold; color:var(--warning); margin-top:4px;">Diterima: ${item.qty_revisi_sales}</div>`;
                             }
 
-                            hS += `<tr class="${tClass}" id="row_s_${item._docId}"><td>${esc(item.bazaar_name)}</td><td>${b}</td><td>${p}</td><td>${v}</td><td><code>${c}</code></td><td align="center">${qtyDisplay}</td><td align="center">${item.qty_sold}</td><td align="center"><strong>${sisaSistem}</strong></td><td>${st}${(st === 'Diterima Sales' || st === 'Diterima Sales (Revisi)') && lokasiHTML(item) ? lokasiHTML(item) : kdText}</td><td><div style="display:flex;flex-direction:column;gap:4px;">${bT}${bJ}${bD}${bO}<button class="btn-danger" style="width:100%;" onclick="hapusBarang('${item._docId}')">Hapus</button></div></td></tr>`;
+                            hS += `<tr class="${tClass}" id="row_s_${item._docId}"><td>${esc(item.bazaar_name)}</td><td>${b}</td><td>${p}</td><td>${v}</td><td><code>${c}</code></td><td align="center">${qtyDisplay}</td><td align="center">${item.qty_sold}</td><td align="center"><strong>${sisaSistem}</strong></td><td>${st}${kdText}</td><td><div style="display:flex;flex-direction:column;gap:4px;">${bT}${bJ}${bD}${bO}<button class="btn-danger" style="width:100%;" onclick="hapusBarang('${item._docId}')">Hapus</button></div></td></tr>`;
                         }
                     }
                 } else if (isRiwayatTab) {
@@ -3067,10 +2572,6 @@
             document.getElementById('btnExportPenjualan')?.classList.remove('hidden');
             document.getElementById('btnExportSO')?.classList.remove('hidden');
             document.getElementById('btnUploadJual')?.classList.toggle('hidden', currentUser.departemen !== 'Sales');
-            document.getElementById('btnKardusDisplay')?.classList.toggle('hidden', currentUser.departemen !== 'Sales');
-            document.getElementById('btnEditMassalPack')?.classList.toggle('hidden', currentUser.departemen !== 'Superadmin');
-            document.getElementById('btnEditMassalStok')?.classList.toggle('hidden', currentUser.departemen !== 'Superadmin');
-            document.getElementById('btnUploadPacking')?.classList.toggle('hidden', !(currentUser.departemen === 'Gudang' || currentUser.departemen === 'Superadmin'));
             document.getElementById('btnExportSORiwayat')?.classList.remove('hidden');
 
             if(currentUser.departemen === 'Gudang') { 
@@ -3142,7 +2643,7 @@
             let bazaars = DB.get('bazaars_list'); let tbodyB = document.getElementById('tableBodyBazaarsAdmin');
             if(tbodyB) tbodyB.innerHTML = bazaars.map(b => `<tr><td>${esc(b.name)}</td><td>${esc(b.start_date)}</td><td><button class="btn-danger" data-b="${esc(b.name)}" onclick="hapusBazaarAdmin(this.dataset.b)">Hapus</button></td></tr>`).join('');
         }
-        async function hapusUser(username) { let conf = await UI.confirm("Hapus?", `Hapus ${username}?`, "warning"); if(conf) { showGlobalLoader(); setTimeout(async () => { logActivity('Hapus User', `Menghapus user: ${username}`); try { await window.deleteDoc(window.doc(db, 'users', username.toLowerCase())); } catch(e) { return showWriteError(e); } hideGlobalLoader(); UI.alert("Sukses", "User dihapus.", "success"); }, 100); } }
+        async function hapusUser(username) { let conf = await UI.confirm("Hapus?", `Hapus ${username}?`, "warning"); if(conf) { showGlobalLoader(); setTimeout(async () => { logActivity('Hapus User', `Menghapus user: ${username}`); try { await window.deleteDoc(window.doc(db, 'users', username.toLowerCase())); } catch(e) { return showWriteError(e); } hideGlobalLoader(); loadUsersAdmin(); UI.alert("Sukses", "User dihapus.", "success"); }, 100); } }
         
         async function tambahMasterManual() {
             let brand = document.getElementById('masBrand').value.trim();
@@ -3160,7 +2661,7 @@
             if (!code || !product) return UI.alert("Error", "Kode Unik (Code) dan Nama Produk wajib diisi!", "error");
             
             let total = btk + gu + grec + gtok + gweb;
-            let newData = { brand, product, variant, code, collection, btk, gu, grec, gtok, gweb, total };
+            let newData = { brand, product, variant, code, collection, btk, gu, grec, gtok, gweb, total, u: Date.now() };
             
             let existingItem = getMaster(code);
             if (existingItem) {
@@ -3172,7 +2673,7 @@
             try {
                 await window.setDoc(window.doc(db, 'master_inventory', (getMaster(code)?._docId || masterDocId(code))), newData);
                 logActivity('Tambah Master Manual', `Menambah/Update manual produk kode: ${code}`);
-                localStorage.setItem('master_inventory_date', new Date().toLocaleString());
+                localStorage.setItem('master_inventory_date', new Date().toLocaleString()); scheduleMasterSync();
                 hideGlobalLoader();
                 UI.alert("Sukses", "Data berhasil disimpan ke Master Inventory.", "success");
                 
@@ -3203,7 +2704,7 @@
                             let btk = Math.max(0, parseInt(c[5])||0), gu = Math.max(0, parseInt(c[6])||0), grec = Math.max(0, parseInt(c[7])||0), gtok = Math.max(0, parseInt(c[8])||0), gweb = Math.max(0, parseInt(c[9])||0);
                             let total = btk + gu + grec + gtok + gweb;
                             
-                            let newData = { brand: (c[0]||'').trim(), product: (c[1]||'').trim(), variant: (c[2]||'').trim(), code: code, collection: (c[4]||'').trim(), btk: btk, gu: gu, grec: grec, gtok: gtok, gweb: gweb, total: total };
+                            let newData = { brand: (c[0]||'').trim(), product: (c[1]||'').trim(), variant: (c[2]||'').trim(), code: code, collection: (c[4]||'').trim(), btk: btk, gu: gu, grec: grec, gtok: gtok, gweb: gweb, total: total, u: Date.now() };
                             promises.push(WB.set(window.doc(db, 'master_inventory', (getMaster(code)?._docId || masterDocId(code))), newData));
                         }
                     }
@@ -3224,7 +2725,7 @@
                 showGlobalLoader(); 
                 let inv = DB.get('master_inventory');
                 let promises = inv.map(i => WB.del(window.doc(db, 'master_inventory', i._docId)));
-                try { await WB.flush(); } catch(e) { return showWriteError(e); }
+                try { await WB.flush(); await window.setDoc(window.doc(db, 'meta', 'master'), { epoch: Date.now() }); await syncMaster(true); } catch(e) { return showWriteError(e); }
                 logActivity('Kosongkan Master', `Menghapus seluruh Master Inventory Data`); 
                 hideGlobalLoader(); 
                 UI.alert("Sukses", "Semua data master berhasil dihapus.", "success");
@@ -3238,157 +2739,12 @@
                 statEl.innerHTML = inv.length > 0 ? `✅ <strong>${inv.length}</strong> data${date ? ' (' + esc(date) + ')' : ''} &nbsp;•&nbsp; 📦 Total stok di gudang: <strong>${totalGudang.toLocaleString('id-ID')} pcs</strong>` : `❌ Belum ada Master Data`;
             }
             if(tbody) {
-                const filtered = masterFiltered();
-                const LIMIT = 100;
-                tbody.innerHTML = filtered.slice(0, LIMIT).map(d => `<tr><td><input type="checkbox" data-id="${esc(d._docId)}" ${masSel.has(d._docId) ? 'checked' : ''} onchange="masToggle(this.dataset.id, this.checked)"></td><td>${esc(d.brand)}</td><td>${esc(d.product)}</td><td>${esc(d.variant)}</td><td><code>${esc(d.code)}</code></td><td>${esc(d.collection)}</td><td>${d.btk}</td><td>${d.gu}</td><td>${d.grec}</td><td>${d.gtok}</td><td>${d.gweb}</td><td>${d.total}</td><td><button class="btn-warning" style="padding:4px 10px; font-size:0.75rem;" data-id="${esc(d._docId)}" onclick="editMasterSatu(this.dataset.id)">Edit</button></td></tr>`).join('');
-                if (!filtered.length) tbody.innerHTML = `<tr><td colspan="13" style="text-align:center; padding:15px; color:var(--secondary);">${inv.length ? 'Tidak ada data yang cocok dengan pencarian.' : 'Belum ada Master Data.'}</td></tr>`;
-                else if (filtered.length > LIMIT) {
-                    tbody.innerHTML += `<tr><td colspan="13" style="text-align:center; padding:15px; color:var(--info); background:#eff6ff;">⚠️ Menampilkan ${LIMIT} dari ${filtered.length} data. Persempit pencarian, atau gunakan kotak centang paling atas untuk memilih semua ${filtered.length} hasil. "Download Master Inventory" untuk melihat semuanya.</td></tr>`;
+                let limitedInv = inv.slice(0, 50);
+                tbody.innerHTML = limitedInv.map(d => `<tr><td>${esc(d.brand)}</td><td>${esc(d.product)}</td><td>${esc(d.variant)}</td><td><code>${esc(d.code)}</code></td><td>${esc(d.collection)}</td><td>${d.btk}</td><td>${d.gu}</td><td>${d.grec}</td><td>${d.gtok}</td><td>${d.gweb}</td><td>${d.total}</td></tr>`).join('');
+                if (inv.length > 50) {
+                    tbody.innerHTML += `<tr><td colspan="11" style="text-align:center; padding:15px; color:var(--info); background:#eff6ff;">⚠️ Menampilkan 50 dari total ${inv.length} master data. Klik "Download Master Inventory" untuk melihat semuanya.</td></tr>`;
                 }
-                masUpdateSelInfo(filtered);
             }
-        }
-
-        // ==========================================
-        // EDIT BARANG PERMINTAAN SALES (SUPERADMIN): SATUAN & MASSAL
-        // ==========================================
-        let itemEditIds = [];
-        function bukaEditItem(ids) {
-            if (!currentUser || currentUser.departemen !== 'Superadmin') return;
-            itemEditIds = ids;
-            const single = ids.length === 1 ? getItem(ids[0]) : null;
-            document.getElementById('ieTitle').innerText = single ? '✏️ Edit: ' + single.code : `✏️ Edit Massal (${ids.length} barang)`;
-            document.getElementById('ieInfo').innerText = single ? 'Ubah data permintaan yang salah lalu simpan.' : 'Isi hanya kolom yang ingin diganti; berlaku untuk semua barang sesuai filter saat ini.';
-            document.getElementById('ieBrand').value = single ? (single.brand || '') : '';
-            document.getElementById('ieProduct').value = single ? (single.product || '') : '';
-            document.getElementById('ieVariant').value = single ? (single.variant || '') : '';
-            document.getElementById('ieCollection').value = single ? (single.collection || '') : '';
-            document.getElementById('ieKet').value = single ? ((single.keterangan_sales && single.keterangan_sales !== '-') ? single.keterangan_sales : '') : '';
-            document.getElementById('ieKetClear').checked = false;
-            document.getElementById('ieKetClearWrap').classList.toggle('hidden', !!single);
-            document.getElementById('ieAlsoMaster').checked = false;
-            document.getElementById('itemEditModal').classList.add('active');
-        }
-        function tutupEditItem() { document.getElementById('itemEditModal').classList.remove('active'); }
-        function editItemSatu(id) { bukaEditItem([id]); }
-        function editItemFilter(tab) {
-            const items = getFilteredBazaarItems(tab);
-            if (!items.length) return UI.alert('Kosong', 'Tidak ada barang yang sesuai dengan filter saat ini.', 'warning');
-            bukaEditItem(items.map(i => i._docId));
-        }
-
-        async function simpanEditItem() {
-            if (!currentUser || currentUser.departemen !== 'Superadmin') return;
-            const single = itemEditIds.length === 1;
-            const changes = {};
-            const f = { brand: 'ieBrand', product: 'ieProduct', variant: 'ieVariant', collection: 'ieCollection' };
-            Object.keys(f).forEach(k => { const v = document.getElementById(f[k]).value.trim(); if (v !== '') changes[k] = v; });
-            const ket = document.getElementById('ieKet').value.trim();
-            const clearKet = !single && document.getElementById('ieKetClear').checked;
-            const kolomMaster = { ...changes };
-            if (ket !== '') changes.keterangan_sales = ket; else if (clearKet) changes.keterangan_sales = '-';
-            // Satuan: mengosongkan Keterangan Sales dianggap menghapus keterangan
-            const items = itemEditIds.map(id => getItem(id)).filter(Boolean);
-            if (!items.length) { tutupEditItem(); return UI.alert('Data Berubah', 'Barang yang dipilih sudah tidak ada.', 'warning'); }
-            if (single && ket === '' && items[0].keterangan_sales && items[0].keterangan_sales !== '-') changes.keterangan_sales = '-';
-            if (!Object.keys(changes).length) return UI.alert('Tidak Ada Perubahan', 'Isi minimal satu kolom yang ingin diubah.', 'info');
-            const effective = items.filter(i => Object.keys(changes).some(k => (k === 'keterangan_sales' ? (i[k] || '-') : (i[k] || '')) !== changes[k]));
-            if (!effective.length) return UI.alert('Tidak Ada Perubahan', 'Data sudah sama dengan yang Anda isi.', 'info');
-
-            const alsoMaster = document.getElementById('ieAlsoMaster').checked && Object.keys(kolomMaster).length > 0;
-            const ringkas = Object.keys(changes).map(k => `${k}: "${changes[k]}"`).join(', ');
-            const ok = await UI.confirm('Simpan Perubahan?', `${effective.length} barang permintaan akan diubah (${ringkas})${alsoMaster ? ', dan Master Inventory dengan kode yang sama ikut diperbarui' : ''}.`, 'question', 'Ya, Simpan', 'Batal');
-            if (!ok) return;
-
-            showGlobalLoader();
-            try {
-                effective.forEach(i => WB.update(window.doc(db, 'bazaar_items', i._docId), changes));
-                let nMaster = 0;
-                if (alsoMaster) {
-                    const seen = new Set();
-                    effective.forEach(i => { const m = getMaster(i.code); if (m && !seen.has(m._docId)) { seen.add(m._docId); WB.update(window.doc(db, 'master_inventory', m._docId), kolomMaster); nMaster++; } });
-                }
-                await WB.flush();
-                effective.forEach(i => patchLocalItem(i._docId, changes));
-                logActivity('Edit Barang Permintaan', `Edit ${effective.length} barang permintaan (${ringkas})${alsoMaster ? `, ${nMaster} master ikut diperbarui` : ''}`);
-                hideGlobalLoader(); tutupEditItem(); renderTablesBazaar();
-                UI.alert('Sukses', `${effective.length} barang permintaan diperbarui${alsoMaster ? ` (+ ${nMaster} master)` : ''}.`, 'success');
-            } catch (e) { showWriteError(e); }
-        }
-
-        // ==========================================
-        // EDIT MASTER (SUPERADMIN): SATUAN & MASSAL
-        // ==========================================
-        let masSel = new Set(); let masEditIds = [];
-        function masterFiltered() {
-            const q = (document.getElementById('masFilter')?.value || '').trim().toLowerCase();
-            const inv = DB.get('master_inventory');
-            if (!q) return inv;
-            return inv.filter(d => [d.brand, d.product, d.variant, d.code, d.collection].join(' ').toLowerCase().includes(q));
-        }
-        function masUpdateSelInfo(filtered) {
-            filtered = filtered || masterFiltered();
-            const el = document.getElementById('masSelInfo'); if (el) el.innerText = masSel.size ? `${masSel.size} data dipilih` : '';
-            const all = document.getElementById('masCheckAll'); if (all) all.checked = filtered.length > 0 && filtered.every(d => masSel.has(d._docId));
-        }
-        function masterFilterChange() { renderMasterDateStatus(); }
-        function masToggle(id, on) { if (on) masSel.add(id); else masSel.delete(id); masUpdateSelInfo(); }
-        function masSelectAll(on) { masterFiltered().forEach(d => { if (on) masSel.add(d._docId); else masSel.delete(d._docId); }); renderMasterDateStatus(); }
-
-        function bukaEditMaster(ids) {
-            if (!currentUser || currentUser.departemen !== 'Superadmin') return;
-            masEditIds = ids;
-            const single = ids.length === 1 ? DB.get('master_inventory').find(m => m._docId === ids[0]) : null;
-            document.getElementById('meTitle').innerText = single ? '✏️ Edit Master: ' + single.code : `✏️ Edit Massal (${ids.length} data)`;
-            document.getElementById('meInfo').innerText = single ? 'Ubah data yang salah lalu simpan. Kolom yang dikosongkan tidak diubah.' : 'Isi hanya kolom yang ingin diganti untuk semua data terpilih. Kolom yang dikosongkan tidak diubah.';
-            document.getElementById('meBrand').value = single ? (single.brand || '') : '';
-            document.getElementById('meProduct').value = single ? (single.product || '') : '';
-            document.getElementById('meVariant').value = single ? (single.variant || '') : '';
-            document.getElementById('meCollection').value = single ? (single.collection || '') : '';
-            document.getElementById('meAlsoBazaar').checked = true;
-            document.getElementById('masterEditModal').classList.add('active');
-        }
-        function tutupEditMaster() { document.getElementById('masterEditModal').classList.remove('active'); }
-        function editMasterSatu(id) { bukaEditMaster([id]); }
-        function editMasterTerpilih() {
-            const ids = [...masSel].filter(id => DB.get('master_inventory').some(m => m._docId === id));
-            if (!ids.length) return UI.alert('Belum Ada Pilihan', 'Centang dulu data yang ingin diedit (atau cari lalu centang kotak paling atas untuk memilih semua hasil).', 'warning');
-            bukaEditMaster(ids);
-        }
-
-        async function simpanEditMaster() {
-            if (!currentUser || currentUser.departemen !== 'Superadmin') return;
-            const changes = {};
-            const f = { brand: 'meBrand', product: 'meProduct', variant: 'meVariant', collection: 'meCollection' };
-            Object.keys(f).forEach(k => { const v = document.getElementById(f[k]).value.trim(); if (v !== '') changes[k] = v; });
-            const inv = DB.get('master_inventory');
-            const masters = masEditIds.map(id => inv.find(m => m._docId === id)).filter(Boolean);
-            if (!masters.length) { tutupEditMaster(); return UI.alert('Data Berubah', 'Data yang dipilih sudah tidak ada.', 'warning'); }
-            // Hanya kirim perubahan yang benar-benar berbeda
-            const effective = masters.filter(m => Object.keys(changes).some(k => (m[k] || '') !== changes[k]));
-            if (!Object.keys(changes).length || !effective.length) return UI.alert('Tidak Ada Perubahan', 'Tidak ada kolom yang berubah dari data saat ini.', 'info');
-
-            const also = document.getElementById('meAlsoBazaar').checked;
-            const ringkas = Object.keys(changes).map(k => `${k}: "${changes[k]}"`).join(', ');
-            const ok = await UI.confirm('Simpan Perubahan?', `${effective.length} data master akan diubah (${ringkas})${also ? ', termasuk barang di bazaar dengan kode yang sama' : ''}.`, 'question', 'Ya, Simpan', 'Batal');
-            if (!ok) return;
-
-            showGlobalLoader();
-            try {
-                effective.forEach(m => WB.update(window.doc(db, 'master_inventory', m._docId), changes));
-                let nBazaar = 0;
-                if (also) {
-                    const codes = new Set(effective.map(m => String(m.code || '').toLowerCase()));
-                    DB.get('bazaar_items').forEach(i => {
-                        if (codes.has(String(i.code || '').toLowerCase())) { WB.update(window.doc(db, 'bazaar_items', i._docId), changes); nBazaar++; }
-                    });
-                }
-                await WB.flush();
-                logActivity('Edit Master', `Edit ${effective.length} data master (${ringkas})${also ? `, ${nBazaar} barang bazaar ikut diperbarui` : ''}`);
-                masSel.clear();
-                hideGlobalLoader(); tutupEditMaster();
-                UI.alert('Sukses', `${effective.length} data master diperbarui${also ? ` (+ ${nBazaar} barang di bazaar)` : ''}.`, 'success');
-            } catch (e) { showWriteError(e); }
         }
 
         // ==========================================
@@ -3481,105 +2837,6 @@
             setTimeout(() => URL.revokeObjectURL(url), 1500);
             logActivity('Export Master Inventory', `Download master inventory (${rows.length} SKU, total stok gudang ${T.sisa} pcs)`);
         }
-        // ==========================================
-        // DOWNLOAD EXCEL SESUAI FILTER (tab Packing & Stok)
-        // ==========================================
-        function getFilteredBazaarItems(tab) {
-            const val = (id) => (document.getElementById(id)?.value || '').toLowerCase();
-            const isPack = tab === 'packing';
-            const fB = val(isPack ? 'filterGudangBrand' : 'filterSalesBrand');
-            const fP = val(isPack ? 'filterGudangProduct' : 'filterSalesProduct');
-            const fK = val(isPack ? 'filterGudangKardus' : 'filterSalesKardus');
-            const fS = document.getElementById(isPack ? 'filterGudangStatus' : 'filterSalesStatus')?.value || '';
-            const out = [];
-            DB.get('bazaar_items').forEach(item => {
-                if (item.status !== 'active') return;
-                if (currentUser.departemen !== 'Superadmin' && activeBazaarName && item.bazaar_name !== activeBazaarName) return;
-                const b = item.brand || '-', p = item.product || '-', k = item.kardus || '-', st = item.status_pengiriman || 'Menunggu Gudang';
-                let matchStat = true;
-                if (isPack) {
-                    if (fS === 'belum') matchStat = (st === 'Menunggu Gudang' || st === 'Menunggu Refill Gudang');
-                    if (fS === 'sudah') matchStat = (st === 'Dikemas' || st === 'Tidak Dikemas' || st === 'Diterima Sales' || st === 'Diterima Sales (Revisi)');
-                    if (b.toLowerCase().includes(fB) && p.toLowerCase().includes(fP) && (fK === '' || k.toLowerCase().includes(fK)) && matchStat) out.push(item);
-                } else {
-                    if (fS === 'menunggu') matchStat = (st === 'Menunggu Gudang' || st === 'Menunggu Refill Gudang');
-                    if (fS === 'dikemas') matchStat = (st === 'Dikemas');
-                    if (fS === 'tidak_dikemas') matchStat = (st === 'Tidak Dikemas');
-                    if (fS === 'diterima') matchStat = (st === 'Diterima Sales' || st === 'Diterima Sales (Revisi)');
-                    if (b.toLowerCase().includes(fB) && p.toLowerCase().includes(fP) && kdMatchFilter(item, k, fK) && matchStat) out.push(item);
-                }
-            });
-            return out;
-        }
-
-        function lokasiTeks(item) {
-            if (!kdDiterima(item)) return (item.kardus && item.kardus !== '-') ? item.kardus : '-';
-            const l = lokasiItem(item);
-            if (!l.hasBoxes && !(item.pindah_display || []).length) return '-';
-            const parts = ['Display: ' + l.display];
-            l.cad.forEach(b => parts.push(b.name + ': ' + b.qty));
-            return parts.join('; ') + (l.approx ? ' (perkiraan)' : '');
-        }
-
-        function exportFiltered(tab) {
-            if (!currentUser) return;
-            const isPack = tab === 'packing';
-            const items = getFilteredBazaarItems(tab);
-            if (!items.length) return UI.alert('Kosong', 'Tidak ada data yang sesuai dengan filter saat ini.', 'warning');
-            items.sort((a, b) => String(a.bazaar_name || '').localeCompare(String(b.bazaar_name || '')) || String(a.brand || '').localeCompare(String(b.brand || '')) || String(a.product || '').localeCompare(String(b.product || '')) || String(a.code || '').localeCompare(String(b.code || '')));
-
-            const optText = (id) => { const el = document.getElementById(id); return el && el.value ? (el.options ? el.options[el.selectedIndex].text : el.value) : 'Semua'; };
-            const filterDesc = isPack
-                ? `Brand: ${optText('filterGudangBrand')} | Baju: ${document.getElementById('filterGudangProduct').value || 'Semua'} | Kardus: ${optText('filterGudangKardus')} | Status: ${optText('filterGudangStatus')}`
-                : `Brand: ${optText('filterSalesBrand')} | Baju: ${document.getElementById('filterSalesProduct').value || 'Semua'} | Kardus/Lokasi: ${optText('filterSalesKardus')} | Status: ${optText('filterSalesStatus')}`;
-
-            const c = 'padding:5px;', ctr = 'padding:5px; text-align:center;', code = "padding:5px; mso-number-format:'\\@';";
-            const th = (t) => `<th style="padding:10px;">${t}</th>`;
-            const gudang = currentUser.departemen === 'Gudang';
-            let head, body = '';
-
-            if (isPack) {
-                head = ['No', 'Bazaar', 'Brand', 'Produk (Baju)', 'Variant', 'Kode Item', 'Qty Diminta (Sales)', 'Keterangan Sales', 'Req Display', 'Qty Dikirim (Gudang)', 'Status Packing', 'Kardus', 'Catatan Gudang', 'Waktu Request'];
-                items.forEach((i, n) => {
-                    const st = i.status_pengiriman || 'Menunggu Gudang';
-                    const stTxt = (st === 'Menunggu Gudang' || st === 'Menunggu Refill Gudang') ? 'Belum di packing' : st;
-                    body += `<tr><td style="${ctr}">${n + 1}</td><td style="${c}">${esc(i.bazaar_name)}</td><td style="${c}">${esc(i.brand || '-')}</td><td style="${c}">${esc(i.product || '-')}</td><td style="${c}">${esc(i.variant || '-')}</td><td style="${code}">${esc(i.code || '-')}</td>
-                        <td style="${ctr}">${i.original_qty || i.qty_in}</td><td style="${c}">${esc(i.keterangan_sales && i.keterangan_sales !== '-' ? i.keterangan_sales : '-')}</td>
-                        <td style="${ctr}">${i.display_req_qty > 0 ? esc(i.display_req_qty + ' display' + (i.display_req_type === 'tambahan' ? ' (tambahan stok)' : '')) : '-'}</td>
-                        <td style="${ctr}"><b>${i.qty_in}</b></td><td style="${c}">${esc(stTxt)}</td><td style="${c}">${esc(i.kardus && i.kardus !== '-' ? i.kardus : 'Belum ada lokasi kardus')}</td>
-                        <td style="${c}">${esc(i.keterangan_gudang && i.keterangan_gudang !== '-' ? i.keterangan_gudang : '-')}</td><td style="${c}">${esc(i.req_date || '-')}</td></tr>`;
-                });
-            } else if (gudang) {
-                head = ['No', 'Bazaar', 'Brand', 'Produk (Baju)', 'Variant', 'Kode Item', 'Sisa Sistem', 'Status'];
-                items.forEach((i, n) => {
-                    const aq = i.qty_revisi_sales !== undefined ? i.qty_revisi_sales : i.qty_in;
-                    body += `<tr><td style="${ctr}">${n + 1}</td><td style="${c}">${esc(i.bazaar_name)}</td><td style="${c}">${esc(i.brand || '-')}</td><td style="${c}">${esc(i.product || '-')}</td><td style="${c}">${esc(i.variant || '-')}</td><td style="${code}">${esc(i.code || '-')}</td><td style="${ctr}"><b>${aq - i.qty_sold}</b></td><td style="${c}">${esc(i.status_pengiriman || 'Menunggu Gudang')}</td></tr>`;
-                });
-            } else {
-                head = ['No', 'Bazaar', 'Brand', 'Produk (Baju)', 'Variant', 'Kode Item', 'Qty Diminta', 'Dikirim Gudang', 'Diterima Sales', 'Terjual', 'Sisa', 'Status', 'Lokasi / Kardus', 'Keterangan Sales'];
-                items.forEach((i, n) => {
-                    const aq = i.qty_revisi_sales !== undefined ? i.qty_revisi_sales : i.qty_in;
-                    body += `<tr><td style="${ctr}">${n + 1}</td><td style="${c}">${esc(i.bazaar_name)}</td><td style="${c}">${esc(i.brand || '-')}</td><td style="${c}">${esc(i.product || '-')}</td><td style="${c}">${esc(i.variant || '-')}</td><td style="${code}">${esc(i.code || '-')}</td>
-                        <td style="${ctr}">${i.original_qty || i.qty_in}</td><td style="${ctr}">${i.qty_in}</td><td style="${ctr}">${i.qty_revisi_sales !== undefined ? i.qty_revisi_sales : '-'}</td><td style="${ctr}">${i.qty_sold}</td><td style="${ctr}"><b>${aq - i.qty_sold}</b></td>
-                        <td style="${c}">${esc(i.status_pengiriman || 'Menunggu Gudang')}</td><td style="${c}">${esc(lokasiTeks(i))}</td><td style="${c}">${esc(i.keterangan_sales && i.keterangan_sales !== '-' ? i.keterangan_sales : '-')}</td></tr>`;
-                });
-            }
-
-            const judul = isPack ? 'Tugas Packing (Sesuai Filter)' : 'Stok Berjalan (Sesuai Filter)';
-            const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="UTF-8">
-                <!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>Data Filter</x:Name><x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--></head><body>
-                <h2 style="font-family:sans-serif;">${judul}</h2>
-                <p style="font-family:sans-serif;"><b>Bazaar:</b> ${esc(activeBazaarName || 'Semua Bazaar')}<br><b>Filter:</b> ${esc(filterDesc)}<br><b>Jumlah Data:</b> ${items.length}<br><b>Waktu Download:</b> ${esc(new Date().toLocaleString('id-ID'))}</p>
-                <table border="1" style="border-collapse:collapse; font-family:sans-serif; font-size:12px;"><thead style="background-color:#4338ca; color:white; font-weight:bold;"><tr>${head.map(th).join('')}</tr></thead><tbody>${body}</tbody></table></body></html>`;
-
-            const blob = new Blob(['\ufeff' + html], { type: 'application/vnd.ms-excel;charset=utf-8' });
-            const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-            a.download = `Filter_${isPack ? 'PACKING' : 'STOK'}_${String(activeBazaarName || 'Semua').replace(/[^a-zA-Z0-9]/g, '_')}_${new Date().toISOString().split('T')[0]}.xls`;
-            document.body.appendChild(a); a.click(); document.body.removeChild(a);
-            setTimeout(() => URL.revokeObjectURL(a.href), 1500);
-            logActivity('Export Excel Filter', `Download ${items.length} data (${isPack ? 'packing' : 'stok'}) sesuai filter - ${filterDesc}`);
-        }
-
         // ==========================================
         // FITUR EXPORT LAPORAN EXCEL
         // ==========================================
@@ -3808,22 +3065,7 @@
                     });
                 }
 
-                tableHtml += `</tbody></table>`;
-                if (type === 'penjualan') {
-                    let mv = [];
-                    itemsToExport.forEach(it => (it.pindah_display || []).forEach(m => mv.push({ it, m })));
-                    mv.sort((a, b) => String(a.m.at || '').localeCompare(String(b.m.at || '')));
-                    if (mv.length) {
-                        tableHtml += `<br><h3 style="font-family: sans-serif;">Riwayat Pengeluaran Kardus ke Display</h3>
-                        <table border="1" style="border-collapse: collapse; font-family: sans-serif; font-size: 12px;"><thead style="background-color: #0369a1; color: white; font-weight: bold;"><tr>
-                            <th style="padding: 8px;">No</th><th style="padding: 8px;">Waktu</th><th style="padding: 8px;">Brand</th><th style="padding: 8px;">Produk (Baju)</th><th style="padding: 8px;">Variant</th><th style="padding: 8px;">Kode Item</th><th style="padding: 8px;">Dari Kardus</th><th style="padding: 8px;">Qty</th><th style="padding: 8px;">Cara</th><th style="padding: 8px;">Oleh</th></tr></thead><tbody>`;
-                        mv.forEach(({ it, m }, n) => {
-                            tableHtml += `<tr><td style="padding: 5px; text-align: center;">${n + 1}</td><td style="padding: 5px;">${esc(m.at ? new Date(m.at).toLocaleString('id-ID') : '-')}</td><td style="padding: 5px;">${esc(it.brand || '-')}</td><td style="padding: 5px;">${esc(it.product || '-')}</td><td style="padding: 5px;">${esc(it.variant || '-')}</td><td style="padding: 5px; mso-number-format:'\\@';">${esc(it.code || '-')}</td><td style="padding: 5px;">${esc(m.box)}</td><td style="padding: 5px; text-align: center;"><b>${m.qty}</b></td><td style="padding: 5px;">${m.mode === 'utuh' ? 'Kardus utuh' : 'Sebagian'}</td><td style="padding: 5px;">${esc(m.by || '-')}</td></tr>`;
-                        });
-                        tableHtml += `</tbody></table>`;
-                    }
-                }
-                tableHtml += `</body></html>`;
+                tableHtml += `</tbody></table></body></html>`;
                 
                 let blob = new Blob([tableHtml], { type: 'application/vnd.ms-excel' });
                 let url = URL.createObjectURL(blob);
