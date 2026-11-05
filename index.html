@@ -627,6 +627,7 @@
                         </select>
                     </div>
                     
+                    <div id="barTerimaMassal" style="display:none; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 10px 0; padding:10px 12px; background:#ecfdf5; border:1px solid #a7f3d0; border-radius:8px; font-size:0.85rem;"></div>
                     <div class="table-responsive">
                         <table><thead id="theadStok"></thead><tbody id="tableBodyStok"></tbody></table>
                     </div>
@@ -1930,6 +1931,41 @@
             } 
         }
 
+        // ---------- TERIMA SESUAI SECARA MASSAL ----------
+        const selTerima = new Set(); let lastDikemasIds = [];
+        function updateTerimaBar() {
+            const bar = document.getElementById('barTerimaMassal'); if (!bar) return;
+            if (!currentUser || currentUser.departemen === 'Gudang' || currentActiveTab !== 'tab-stok' || lastDikemasIds.length === 0) { bar.style.display = 'none'; selTerima.clear(); return; }
+            const n = selTerima.size, total = lastDikemasIds.length;
+            bar.style.display = 'flex';
+            bar.innerHTML = `<span>📦 <strong>${total}</strong> barang dikemas menunggu diterima${n ? ` &nbsp;•&nbsp; <strong>${n}</strong> dipilih` : ''}</span>
+                <span style="flex:1;"></span>
+                <button class="btn-secondary" style="width:auto; padding:6px 12px; font-size:0.8rem;" onclick="toggleSemuaTerima(${n < total})">${n < total ? '☑️ Pilih Semua (' + total + ')' : '⬜ Batal Pilih'}</button>
+                <button class="btn-primary" style="width:auto; padding:6px 12px; font-size:0.8rem;${n ? '' : ' opacity:0.5; cursor:not-allowed;'}" ${n ? '' : 'disabled'} onclick="terimaBanyakSales()">✅ Terima Sesuai (${n})</button>`;
+            const all = document.getElementById('chkAllTerima'); if (all) { all.checked = n > 0 && n === total; all.indeterminate = n > 0 && n < total; }
+        }
+        function togglePilihTerima(id, on) { if (on) selTerima.add(String(id)); else selTerima.delete(String(id)); updateTerimaBar(); }
+        function toggleSemuaTerima(on) {
+            selTerima.clear(); if (on) lastDikemasIds.forEach(id => selTerima.add(String(id)));
+            document.querySelectorAll('.chk-terima').forEach(c => { c.checked = on; });
+            updateTerimaBar();
+        }
+        async function terimaBanyakSales() {
+            const list = Array.from(selTerima).map(id => getItem(id)).filter(it => it && (it.status_pengiriman || '') === 'Dikemas');
+            if (!list.length) return UI.alert("Kosong", "Tidak ada barang berstatus Dikemas yang dipilih.", "warning");
+            const conf = await UI.confirm("Terima Sesuai", `Terima ${list.length} barang dengan jumlah fisik SESUAI kiriman gudang?\n(Barang yang jumlahnya berbeda harus diproses satu per satu lewat Revisi Qty.)`, "question", "Ya, Terima Semua", "Batal");
+            if (!conf) return;
+            showGlobalLoader();
+            try {
+                list.forEach(it => WB.update(window.doc(db, 'bazaar_items', it._docId), { status_pengiriman: 'Diterima Sales', qty_revisi_sales: it.qty_in }));
+                await WB.flush();
+                list.forEach(it => patchLocalItem(it._docId, { status_pengiriman: 'Diterima Sales', qty_revisi_sales: it.qty_in }));
+                logActivity('Terima Barang Massal', `Menerima ${list.length} barang sesuai sistem gudang sekaligus`);
+                selTerima.clear(); hideGlobalLoader(); renderTablesBazaar();
+                showToast(`${list.length} barang diterima`);
+            } catch (e) { showWriteError(e); }
+        }
+
         async function terimaBarangTidakSesuai(id) {
             let itemRef = getItem(id);
             if(!itemRef) return;
@@ -2420,7 +2456,7 @@
             let hSK = '', hS = '', hO = '';
             
             if(isStokTab) {
-                document.getElementById('theadStok').innerHTML = currentUser.departemen === 'Gudang' ? `<tr><th>Bazaar</th><th>Brand</th><th>Baju</th><th>Variant</th><th>Code</th><th style="text-align:center;">Sisa Sistem</th><th>Aksi SO Kembali</th></tr>` : `<tr><th>Bazaar</th><th>Brand</th><th>Baju</th><th>Variant</th><th>Code</th><th style="text-align:center;">Dikirim Gudang</th><th style="text-align:center;">Terjual</th><th style="text-align:center;">Sisa</th><th>Status & Kardus</th><th>Aksi</th></tr>`;
+                document.getElementById('theadStok').innerHTML = currentUser.departemen === 'Gudang' ? `<tr><th>Bazaar</th><th>Brand</th><th>Baju</th><th>Variant</th><th>Code</th><th style="text-align:center;">Sisa Sistem</th><th>Aksi SO Kembali</th></tr>` : `<tr><th style="width:34px; text-align:center;"><input type="checkbox" id="chkAllTerima" title="Pilih semua yang berstatus Dikemas" onchange="toggleSemuaTerima(this.checked)"></th><th>Bazaar</th><th>Brand</th><th>Baju</th><th>Variant</th><th>Code</th><th style="text-align:center;">Dikirim Gudang</th><th style="text-align:center;">Terjual</th><th style="text-align:center;">Sisa</th><th>Status & Kardus</th><th>Aksi</th></tr>`;
             }
             if(currentUser.departemen === 'Superadmin' && isRiwayatTab) { document.getElementById('thAksiRiwayat')?.classList.remove('hidden'); document.getElementById('btnHapusSemuaRiwayat')?.classList.remove('hidden'); }
             
@@ -2468,6 +2504,13 @@
                     filteredItems.push(item);
                 }
             });
+
+            // PILIH BANYAK (Sales/Superadmin): hanya barang berstatus 'Dikemas' sesuai filter aktif
+            if (isStokTab && currentUser.departemen !== 'Gudang') {
+                lastDikemasIds = filteredItems.filter(i => (i.status_pengiriman || '') === 'Dikemas').map(i => i._docId);
+                const okSet = new Set(lastDikemasIds);
+                Array.from(selTerima).forEach(id => { if (!okSet.has(id)) selTerima.delete(id); });
+            }
 
             // LOGIKA PAGINATION
             let totalItems = filteredItems.length;
@@ -2526,7 +2569,7 @@
                                 qtyDisplay += `<div style="font-size:0.85rem; font-weight:bold; color:var(--warning); margin-top:4px;">Diterima: ${item.qty_revisi_sales}</div>`;
                             }
 
-                            hS += `<tr class="${tClass}" id="row_s_${item._docId}"><td>${esc(item.bazaar_name)}</td><td>${b}</td><td>${p}</td><td>${v}</td><td><code>${c}</code></td><td align="center">${qtyDisplay}</td><td align="center">${item.qty_sold}</td><td align="center"><strong>${sisaSistem}</strong></td><td>${st}${kdText}</td><td><div style="display:flex;flex-direction:column;gap:4px;">${bT}${bJ}${bD}${bO}<button class="btn-danger" style="width:100%;" onclick="hapusBarang('${item._docId}')">Hapus</button></div></td></tr>`;
+                            hS += `<tr class="${tClass}" id="row_s_${item._docId}"><td align="center">${st === 'Dikemas' ? `<input type="checkbox" class="chk-terima" data-id="${item._docId}" ${selTerima.has(item._docId) ? 'checked' : ''} onchange="togglePilihTerima(this.dataset.id, this.checked)">` : ''}</td><td>${esc(item.bazaar_name)}</td><td>${b}</td><td>${p}</td><td>${v}</td><td><code>${c}</code></td><td align="center">${qtyDisplay}</td><td align="center">${item.qty_sold}</td><td align="center"><strong>${sisaSistem}</strong></td><td>${st}${kdText}</td><td><div style="display:flex;flex-direction:column;gap:4px;">${bT}${bJ}${bD}${bO}<button class="btn-danger" style="width:100%;" onclick="hapusBarang('${item._docId}')">Hapus</button></div></td></tr>`;
                         }
                     }
                 } else if (isRiwayatTab) {
@@ -2537,7 +2580,7 @@
 
             // JIKA KOSONG
             if(paginatedItems.length === 0) {
-                let colSpan = isPackingTab ? 8 : (isStokTab ? 10 : 8);
+                let colSpan = isPackingTab ? 8 : (isStokTab ? (currentUser.departemen === 'Gudang' ? 7 : 11) : 8);
                 let emptyHTML = `<tr><td colspan="${colSpan}" style="text-align:center; padding:20px; color:var(--secondary);">Tidak ada data yang sesuai dengan filter.</td></tr>`;
                 if(isPackingTab) hSK = emptyHTML;
                 if(isStokTab) hS = emptyHTML;
@@ -2559,6 +2602,7 @@
             }
             if(isStokTab && tbS) {
                 tbS.innerHTML = hS;
+                updateTerimaBar();
                 document.getElementById('paginationStok').innerHTML = totalItems > 0 ? paginationHTML : '';
             }
             if(isRiwayatTab && tbO) {
