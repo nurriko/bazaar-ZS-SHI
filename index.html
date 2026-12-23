@@ -482,9 +482,21 @@
                         </div>
                     </div>
 
+                    <!-- UPLOAD UNIT COST & UNIT PRICE -->
+                    <div style="background: #f8fafc; padding: 15px; border-radius: 10px; border: 1px solid var(--border);">
+                        <h4 style="margin-bottom: 10px; color: var(--primary);">💰 Upload Unit Cost & Unit Price</h4>
+                        <p class="info-text">File Excel (.xlsx/.xls) atau CSV berisi: Nama Baju, Variant, Kode Baju, Unit Cost, Unit Price. Data dicocokkan berdasarkan <b>Kode Baju</b>. Sel harga yang kosong tidak mengubah harga lama. Stok tidak berubah.</p>
+                        <div class="form-group"><input type="file" id="fileUploadHarga" accept=".xlsx,.xls,.csv"></div>
+                        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                            <button class="btn-success" style="width: auto;" onclick="prosesUploadHarga()">Upload Harga</button>
+                            <button class="btn-secondary" style="font-size: 0.75rem; width: auto;" onclick="downloadTemplateHarga()">⬇️ Template Harga (berisi daftar barang)</button>
+                        </div>
+                        <div id="uploadStatusHarga" style="margin-top: 10px; font-size: 0.9rem;"></div>
+                    </div>
+
                     <div class="table-responsive" style="margin-top: 20px; max-height: 400px; overflow-y: auto;">
                         <table>
-                            <thead><tr><th>Brand</th><th>Baju</th><th>Variant</th><th>Code</th><th>Collection</th><th>BTK</th><th>GU</th><th>GREC</th><th>GTOK</th><th>GWEB</th><th style="background-color: var(--success); color: white;">TOTAL</th></tr></thead>
+                            <thead><tr><th>Brand</th><th>Baju</th><th>Variant</th><th>Code</th><th>Collection</th><th>BTK</th><th>GU</th><th>GREC</th><th>GTOK</th><th>GWEB</th><th style="background-color: var(--success); color: white;">TOTAL</th><th>Unit Cost</th><th>Unit Price</th></tr></thead>
                             <tbody id="tableBodyMasterPreview"></tbody>
                         </table>
                     </div>
@@ -2705,7 +2717,7 @@
             if (!code || !product) return UI.alert("Error", "Kode Unik (Code) dan Nama Produk wajib diisi!", "error");
             
             let total = btk + gu + grec + gtok + gweb;
-            let newData = { brand, product, variant, code, collection, btk, gu, grec, gtok, gweb, total, u: Date.now() };
+            let newData = { brand, product, variant, code, collection, btk, gu, grec, gtok, gweb, total, u: Date.now(), ...hargaTersimpan(code) };
             
             let existingItem = getMaster(code);
             if (existingItem) {
@@ -2748,7 +2760,7 @@
                             let btk = Math.max(0, parseInt(c[5])||0), gu = Math.max(0, parseInt(c[6])||0), grec = Math.max(0, parseInt(c[7])||0), gtok = Math.max(0, parseInt(c[8])||0), gweb = Math.max(0, parseInt(c[9])||0);
                             let total = btk + gu + grec + gtok + gweb;
                             
-                            let newData = { brand: (c[0]||'').trim(), product: (c[1]||'').trim(), variant: (c[2]||'').trim(), code: code, collection: (c[4]||'').trim(), btk: btk, gu: gu, grec: grec, gtok: gtok, gweb: gweb, total: total, u: Date.now() };
+                            let newData = { brand: (c[0]||'').trim(), product: (c[1]||'').trim(), variant: (c[2]||'').trim(), code: code, collection: (c[4]||'').trim(), btk: btk, gu: gu, grec: grec, gtok: gtok, gweb: gweb, total: total, u: Date.now(), ...hargaTersimpan(code) };
                             promises.push(WB.set(window.doc(db, 'master_inventory', (getMaster(code)?._docId || masterDocId(code))), newData));
                         }
                     }
@@ -2763,6 +2775,111 @@
             }; 
             reader.readAsText(fileInput.files[0]);
         }
+        // ---------- UNIT COST & UNIT PRICE ----------
+        const fmtRp = (v) => (v === undefined || v === null || v === '') ? '-' : 'Rp ' + Number(v).toLocaleString('id-ID');
+
+        // Harga lama ikut dibawa saat data master ditimpa (manual / CSV stok)
+        function hargaTersimpan(code) {
+            const m = getMaster(code), h = {};
+            if (m && m.unit_cost !== undefined) h.unit_cost = m.unit_cost;
+            if (m && m.unit_price !== undefined) h.unit_price = m.unit_price;
+            return h;
+        }
+
+        // Menerima 150000, "150.000", "Rp 150,000", "150000,50". Kosong = null, tidak valid = NaN
+        function parseHarga(v) {
+            if (typeof v === 'number') return v >= 0 ? v : NaN;
+            let t = String(v ?? '').replace(/rp|idr|\s/gi, '').replace(/,-$/, '');
+            if (t === '' || t === '-') return null;
+            if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(t)) t = t.replace(/\./g, '').replace(',', '.');
+            else if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(t)) t = t.replace(/,/g, '');
+            else if (/^\d+,\d+$/.test(t)) t = t.replace(',', '.');
+            return /^\d+(\.\d+)?$/.test(t) ? Number(t) : NaN;
+        }
+
+        // Library Excel hanya dimuat saat dibutuhkan
+        function muatXLSX() {
+            if (window.XLSX) return Promise.resolve();
+            return new Promise((resolve, reject) => {
+                const sc = document.createElement('script');
+                sc.src = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
+                sc.onload = resolve;
+                sc.onerror = () => { sc.remove(); reject(new Error('APP:Gagal memuat pembaca Excel. Periksa internet, atau simpan file sebagai CSV.')); };
+                document.head.appendChild(sc);
+            });
+        }
+
+        async function downloadTemplateHarga() {
+            const rows = [['Nama Baju', 'Variant', 'Kode Baju', 'Unit Cost', 'Unit Price']];
+            DB.get('master_inventory').slice()
+                .sort((a, b) => String(a.product || '').localeCompare(String(b.product || '')) || String(a.variant || '').localeCompare(String(b.variant || '')))
+                .forEach(m => rows.push([m.product || '', m.variant || '', String(m.code || ''), m.unit_cost ?? '', m.unit_price ?? '']));
+            if (rows.length === 1) rows.push(['Gamis Flowy', 'Hitam', 'ZS-001', 150000, 350000]);
+            try {
+                await muatXLSX();
+                const ws = XLSX.utils.aoa_to_sheet(rows);
+                ws['!cols'] = [{ wch: 35 }, { wch: 18 }, { wch: 22 }, { wch: 14 }, { wch: 14 }];
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, 'Harga');
+                XLSX.writeFile(wb, 'Template_Unit_Cost_Price.xlsx');
+            } catch (e) {
+                unduhCSV('Template_Unit_Cost_Price.csv', rows.map(r => r.map(csvCell).join(',')).join('\r\n'));
+            }
+        }
+
+        async function bacaBarisFile(file) {
+            if (/\.csv$/i.test(file.name)) return parseCSV((await file.text()).replace(/^\ufeff/, ''));
+            await muatXLSX();
+            const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+            return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '', raw: true });
+        }
+
+        async function prosesUploadHarga() {
+            if (!currentUser || currentUser.departemen !== 'Superadmin') return;
+            const input = document.getElementById('fileUploadHarga');
+            if (!input.files.length) return UI.alert('Kosong', 'Pilih file Excel atau CSV', 'warning');
+            const status = document.getElementById('uploadStatusHarga');
+            status.innerHTML = '';
+            showGlobalLoader();
+            try {
+                const lines = await bacaBarisFile(input.files[0]);
+                await syncMaster();
+                const head = (lines[0] || []).map(h => String(h || '').toLowerCase().replace(/[^a-z]/g, ''));
+                const find = (names) => head.findIndex(h => names.includes(h));
+                const cCode = find(['kodebaju', 'kode', 'code', 'kodebarang', 'kodeitem']);
+                const cCost = find(['unitcost', 'cost', 'hpp']);
+                const cPrice = find(['unitprice', 'price', 'hargajual']);
+                if (cCode === -1 || cCost === -1 || cPrice === -1) { hideGlobalLoader(); return UI.alert('Format Tidak Sesuai', 'Baris pertama harus berisi kolom "Kode Baju", "Unit Cost", dan "Unit Price". Silakan pakai template.', 'error'); }
+
+                const updates = new Map(), masalah = [];
+                for (let r = 1; r < lines.length; r++) {
+                    const c = lines[r] || [];
+                    const code = String(c[cCode] ?? '').trim();
+                    if (!code) continue;
+                    const m = getMaster(code);
+                    if (!m) { masalah.push(`Baris ${r + 1}: kode ${code} tidak ada di Master`); continue; }
+                    const cost = parseHarga(c[cCost]), price = parseHarga(c[cPrice]);
+                    if (Number.isNaN(cost) || Number.isNaN(price)) { masalah.push(`Baris ${r + 1}: harga kode ${code} tidak valid`); continue; }
+                    if (cost === null && price === null) continue;
+                    const data = updates.get(m._docId) || { u: Date.now() };
+                    if (cost !== null) data.unit_cost = cost;
+                    if (price !== null) data.unit_price = price;
+                    updates.set(m._docId, data);
+                }
+                if (updates.size) {
+                    updates.forEach((data, id) => WB.update(window.doc(db, 'master_inventory', id), data));
+                    await WB.flush();
+                    await syncMaster();
+                    logActivity('Upload Harga', `Update Unit Cost/Price untuk ${updates.size} barang`);
+                }
+                hideGlobalLoader();
+                input.value = '';
+                renderMasterDateStatus();
+                if (masalah.length) status.innerHTML = `<div style="color:var(--danger); max-height:150px; overflow:auto;"><b>${masalah.length} baris dilewati:</b><br>${masalah.map(esc).join('<br>')}</div>`;
+                UI.alert(updates.size ? 'Sukses' : 'Tidak Ada Perubahan', `${updates.size} barang diperbarui.` + (masalah.length ? ` ${masalah.length} baris dilewati (lihat daftar di bawah tombol upload).` : ''), updates.size && !masalah.length ? 'success' : 'warning');
+            } catch (e) { showWriteError(e); }
+        }
+
         async function hapusDataMaster() { 
             let conf = await UI.confirm("Hapus Semua", "Yakin kosongkan SELURUH DATA master?", "error"); 
             if(conf) { 
@@ -2784,9 +2901,9 @@
             }
             if(tbody) {
                 let limitedInv = inv.slice(0, 50);
-                tbody.innerHTML = limitedInv.map(d => `<tr><td>${esc(d.brand)}</td><td>${esc(d.product)}</td><td>${esc(d.variant)}</td><td><code>${esc(d.code)}</code></td><td>${esc(d.collection)}</td><td>${d.btk}</td><td>${d.gu}</td><td>${d.grec}</td><td>${d.gtok}</td><td>${d.gweb}</td><td>${d.total}</td></tr>`).join('');
+                tbody.innerHTML = limitedInv.map(d => `<tr><td>${esc(d.brand)}</td><td>${esc(d.product)}</td><td>${esc(d.variant)}</td><td><code>${esc(d.code)}</code></td><td>${esc(d.collection)}</td><td>${d.btk}</td><td>${d.gu}</td><td>${d.grec}</td><td>${d.gtok}</td><td>${d.gweb}</td><td>${d.total}</td><td>${fmtRp(d.unit_cost)}</td><td>${fmtRp(d.unit_price)}</td></tr>`).join('');
                 if (inv.length > 50) {
-                    tbody.innerHTML += `<tr><td colspan="11" style="text-align:center; padding:15px; color:var(--info); background:#eff6ff;">⚠️ Menampilkan 50 dari total ${inv.length} master data. Klik "Download Master Inventory" untuk melihat semuanya.</td></tr>`;
+                    tbody.innerHTML += `<tr><td colspan="13" style="text-align:center; padding:15px; color:var(--info); background:#eff6ff;">⚠️ Menampilkan 50 dari total ${inv.length} master data. Klik "Download Master Inventory" untuk melihat semuanya.</td></tr>`;
                 }
             }
         }
@@ -2938,6 +3055,10 @@
                 tableHtml += `<table border="1" style="border-collapse: collapse; font-family: sans-serif; font-size: 12px; width: 100%;">`;
 
                 if (type === 'permintaan') {
+                    // Unit Cost & Price hanya untuk Gudang dan Superadmin
+                    const lihatHarga = currentUser.departemen === 'Gudang' || currentUser.departemen === 'Superadmin';
+                    if (lihatHarga) await syncMaster();
+                    const selHarga = (v) => `<td style="padding: 5px; text-align: right; mso-number-format:'\\#\\,\\#\\#0';">${v ?? '-'}</td>`;
                     tableHtml += `
                     <thead style="background-color: #4338ca; color: white; font-weight: bold;">
                         <tr>
@@ -2946,6 +3067,7 @@
                             <th style="padding: 10px;">Produk (Baju)</th>
                             <th style="padding: 10px;">Variant</th>
                             <th style="padding: 10px;">Kode Item</th>
+                            ${lihatHarga ? '<th style="padding: 10px;">Unit Cost</th><th style="padding: 10px;">Unit Price</th>' : ''}
                             <th style="padding: 10px;">Qty Awal Diminta (Sales)</th>
                             <th style="padding: 10px;">Qty Aktual (Dikirim Gudang)</th>
                             <th style="padding: 10px;">Qty Revisi (Diterima Sales)</th>
@@ -2977,6 +3099,8 @@
                         let qtyRevisiDisplay = item.qty_revisi_sales !== undefined ? item.qty_revisi_sales : '-';
                         let styleRevisi = (item.qty_revisi_sales !== undefined && item.qty_revisi_sales !== item.qty_in) ? 'color: red; font-weight: bold;' : '';
 
+                        const mHarga = getMaster(item.code) || {};
+
                         tableHtml += `
                         <tr style="${tClass}">
                             <td style="padding: 5px; text-align: center;">${index + 1}</td>
@@ -2984,6 +3108,7 @@
                             <td style="padding: 5px;">${item.product || '-'}</td>
                             <td style="padding: 5px;">${item.variant || '-'}</td>
                             <td style="padding: 5px; mso-number-format:'\\@';">${item.code || '-'}</td>
+                            ${lihatHarga ? selHarga(mHarga.unit_cost) + selHarga(mHarga.unit_price) : ''}
                             <td style="padding: 5px; text-align: center;">${qtyAwal}</td>
                             <td style="padding: 5px; text-align: center;"><b>${item.qty_in}</b></td>
                             <td style="padding: 5px; text-align: center; ${styleRevisi}">${qtyRevisiDisplay}</td>
